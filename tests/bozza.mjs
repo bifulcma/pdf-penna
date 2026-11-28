@@ -28,7 +28,7 @@ try {
   // 1. senza gmail.json: spento, con le istruzioni
   const off = await startBridge('spento', cfg(8761));
   let h = (await req(off, 'GET', '/health', { origin: GH })).json;
-  ok('health: versione 8; senza gmail.json bozza.ok = false, con il comando da lanciare', h && h.version === '8' && h.bozza && h.bozza.ok === false && /gmail_accesso\.py/.test(h.bozza.error), h && h.bozza);
+  ok('health: versione 8 o successiva; senza gmail.json bozza.ok = false, con il comando da lanciare', h && +h.version >= 8 && h.bozza && h.bozza.ok === false && /gmail_accesso\.py/.test(h.bozza.error), h && h.bozza);
   let r = await post(off, good());
   ok('senza Gmail collegato: 503 con il comando da lanciare, nessuna richiesta a Google', r.status === 503 && /gmail_accesso\.py/.test(r.json.error) && g.st.tokens === 0 && !g.st.drafts.length, r.text);
 

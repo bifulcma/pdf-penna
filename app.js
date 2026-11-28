@@ -7,7 +7,7 @@ import * as A from './ask.js';
 import * as R from './reader.js';
 import { buildTextPdf } from './textpdf.js';
 
-const APP_VERSION = 'v26';
+const APP_VERSION = 'v27';
 const $ = (id) => document.getElementById(id);
 const library = $('library'), notebook = $('notebook'), viewer = $('viewer'), pagesEl = $('pages');
 const TYPE_LABEL = { blank: 'Foglio bianco', lined: 'Righe', grid: 'Quadretti', pdf: 'PDF' };
@@ -1807,15 +1807,18 @@ function startMacSync() {
   renderSync();
 }
 const PRIVACY = 'Il testo selezionato viene inviato al tuo Mac Studio (e, se scegli Claude, a Anthropic con il tuo abbonamento). Non parte niente finché non tocchi un’azione o Invia.';
+const PRIVACY_GLM = 'GLM 5.3 Flash non gira sul Mac Studio: il Mac manda la domanda, il testo scelto e (se c’è scrittura a mano) la foto della pagina ai server di Ollama, con il tuo account. È veloce e adatto alle ricerche. Per tenere tutto sul Mac scegli Qwen.';
 const PRIVACY_WEB = 'Con «Cerca sul web» la tua domanda e alcuni pezzi del testo possono uscire dal Mac Studio verso internet: con Claude li usa Anthropic per cercare e leggere pagine; con Qwen la ricerca va a Tavily (un servizio di ricerca). Le pagine trovate sono trattate come dati, non come ordini. Puoi spegnerlo quando vuoi.';
 const askEl = $('ask'), askAns = $('ask-answer');
 // Gemma c'è solo se il bridge del Mac la annuncia (bridge vecchi o senza Gemma: non si vede)
-const gemmaOk = () => !!(aiCfg.health && aiCfg.health.gemma && aiCfg.health.gemma.ok);
+// v27: GLM (modello cloud di Ollama, veloce: per le ricerche) prende il posto di Gemma quando il bridge lo annuncia
+const glmOk = () => !!(aiCfg.health && aiCfg.health.glm && aiCfg.health.glm.ok);
+const gemmaOk = () => !glmOk() && !!(aiCfg.health && aiCfg.health.gemma && aiCfg.health.gemma.ok);
 // Argon (agy di Antigravity sui libri) c'è solo se il bridge lo annuncia (bridge del 31/10)
 const argonOk = () => !!(aiCfg.health && aiCfg.health.argon && aiCfg.health.argon.ok);
 const argonWeb = () => !!(aiCfg.health && aiCfg.health.argon && aiCfg.health.argon.fonte === 'web'); // bridge del 01/11: Argon cerca sul web
 const argonLong = () => 'Studio · Argon (' + (argonWeb() ? 'cerca sul web' : 'legge tutti i libri') + ')';
-const askSt = { scope: 'page', sel: null, src: aiCfg.src === 'claude' ? 'claude' : aiCfg.src === 'gemma' && gemmaOk() ? 'gemma' : aiCfg.src === 'argon' && argonOk() ? 'argon' : 'qwen', ctrl: null, busy: false, stopped: false, last: null, answer: '', error: '', info: '', ctxInfo: '', model: '', thinking: false, saved: null,
+const askSt = { scope: 'page', sel: null, src: aiCfg.src === 'claude' ? 'claude' : aiCfg.src === 'glm' && glmOk() ? 'glm' : aiCfg.src === 'gemma' && glmOk() ? 'glm' : aiCfg.src === 'gemma' && gemmaOk() ? 'gemma' : aiCfg.src === 'argon' && argonOk() ? 'argon' : 'qwen', ctrl: null, busy: false, stopped: false, last: null, answer: '', error: '', info: '', ctxInfo: '', model: '', thinking: false, saved: null,
   found: [], numbered: false, searching: '', webOld: false,
   queries: [], qPlanned: false, qFound: -1, qPoor: false, qedit: false, // ricerche fatte dal Mac (fase 9) e "Modifica ricerca"
   snap: 'half', kbOn: false, kbPrev: null }; // altezza del pannello: compact | half | full; tastiera aperta
@@ -1866,6 +1869,7 @@ function paintAsk() {
   askEl.querySelectorAll('.ask-src button').forEach((b) => {
     const on = b.dataset.src === askSt.src, h = aiCfg.health && aiCfg.health[b.dataset.src];
     if (b.dataset.src === 'gemma') b.hidden = !gemmaOk() && !on;
+    if (b.dataset.src === 'glm') b.hidden = !glmOk() && !on;
     if (b.dataset.src === 'argon') b.hidden = !argonOk() && !on;
     b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
     b.classList.toggle('off', !!(h && !h.ok));
@@ -2169,7 +2173,7 @@ async function askContext(scope, what, src) {
       list.push({ n: i + 1, text: t });
       if (i % 20 === 19 && i < n - 1) { askSt.info = 'Leggo il PDF… pagina ' + (i + 1) + ' di ' + n; askLater(); await new Promise((r) => setTimeout(r, 0)); if (askSt.stopped) return null; }
     }
-    if (src === 'qwen' || src === 'gemma') await refreshQwenCtx(src); // "Tutto il PDF" con Qwen o Gemma: tutto il libro, se entra nel contesto
+    if (src === 'qwen' || src === 'gemma' || src === 'glm') await refreshQwenCtx(src); // "Tutto il PDF" con Qwen o Gemma: tutto il libro, se entra nel contesto
     const pick = A.pickPages(list, what.question || '', { budget: A.docBudget(src, aiCfg.health), current: curIndex() + 1 });
     if (!pick.pages.length) return { error: 'Nel PDF non c’è testo da inviare: è una scansione (foto delle pagine).' };
     return { ctx: { title, scope, docText: pick.text, docNote: pick.note }, info: pick.all ? 'Tutto il PDF (' + plural(pick.pages.length, 'pagina', 'pagine') + ' con testo)' : 'Ho incluso ' + A.pagesLabel(pick.pages, pick.total), pick };
@@ -2194,10 +2198,11 @@ async function refreshHealthQuiet() {
 }
 function storeHealth(j) {
   aiCfg.health = { at: Date.now(), version: String(j.version || ''), qwen: j.qwen, claude: j.claude, web_claude: j.web_claude || null, web_qwen: j.web_qwen || null,
-    gemma: j.gemma || null, web_gemma: j.web_gemma || null, argon: j.argon || null, backup: j.backup || null, sync: j.sync || null, immagini: j.immagini || null, bozza: j.bozza || null };
+    gemma: j.gemma || null, web_gemma: j.web_gemma || null, glm: j.glm || null, web_glm: j.web_glm || null, argon: j.argon || null, backup: j.backup || null, sync: j.sync || null, immagini: j.immagini || null, bozza: j.bozza || null };
   // la sorgente scelta non c'è (più) sul Mac: passo alla prima che c'è
+  if ((askSt.src === 'gemma' || aiCfg.src === 'gemma') && j.glm && j.glm.ok && !askSt.busy) { askSt.src = 'glm'; aiCfg.src = 'glm'; } // v27: chi usava Gemma passa a GLM
   if (!(j[askSt.src] && j[askSt.src].ok) && !askSt.busy) {
-    const alt = ['qwen', 'gemma', 'claude', 'argon'].find((k) => j[k] && j[k].ok);
+    const alt = ['qwen', 'glm', 'gemma', 'claude', 'argon'].find((k) => j[k] && j[k].ok);
     if (alt) { askSt.src = alt; aiCfg.src = alt; }
   }
   saveAi();
@@ -2240,6 +2245,11 @@ async function askRun(what, opts = {}) {
     const ok = await modal({ title: 'Prima di inviare', text: PRIVACY, options: [{ label: 'Ho capito, invia', value: 'ok', accent: true }] });
     if (!ok) return;
     aiCfg.privacy = 1; saveAi();
+  }
+  if (askSt.src === 'glm' && !aiCfg.glmPrivacy) { // GLM non gira sul Mac: lo si dice una volta
+    const ok = await modal({ title: 'GLM lavora fuori dal Mac', text: PRIVACY_GLM, options: [{ label: 'Ho capito, usa GLM', value: 'ok', accent: true }] });
+    if (!ok) return;
+    aiCfg.glmPrivacy = 1; saveAi();
   }
   // opts.queries = ricerche corrette a mano ("Modifica ricerca"): si cerca sul web con quelle, così come sono
   const src = askSt.src, model = aiCfg.model[src] || '', queries = opts.queries && opts.queries.length ? opts.queries : null, act = what.action ? A.actionById(what.action) : null, web = src !== 'argon' && !(act && act.ink) && (!!queries || !!aiCfg.web || !!(act && act.web && aiCfg.webPrivacy)); // «Trascrivi» non cerca mai sul web // Argon non cerca sul web // «Verifica» cerca sul web se l'hai già autorizzato una volta
@@ -2507,17 +2517,20 @@ function aiStatusLine(h) {
   const ul = $('ai-status'); ul.textContent = '';
   ul.hidden = !h;
   if (!h) return;
-  for (const k of ['qwen', 'gemma', 'claude', 'argon']) {
-    if ((k === 'gemma' || k === 'argon') && !(h[k] && h[k].ok)) continue; // Gemma e Argon si mostrano solo se ci sono
+  const glm = !!(h.glm && h.glm.ok);
+  for (const k of ['qwen', 'glm', 'gemma', 'claude', 'argon']) {
+    if ((k === 'gemma' || k === 'argon' || k === 'glm') && !(h[k] && h[k].ok)) continue; // GLM, Gemma e Argon si mostrano solo se ci sono
+    if (k === 'gemma' && glm) continue; // GLM al posto di Gemma
     const x = h[k] || {}, li = el('li');
-    li.append(el('b', x.ok ? 'y' : 'n', x.ok ? '✓' : '✗'), el('span', '', A.SOURCES[k].label + (x.ok ? (k === 'argon' ? (x.fonte === 'web' ? ' · cerca sul web · ' : ' · legge i libri · ') + x.default : k !== 'claude' ? ' · ' + x.default : ' · abbonamento' + (x.plan ? ' ' + x.plan : '')) : ' · ' + (x.error || 'non disponibile'))));
+    li.append(el('b', x.ok ? 'y' : 'n', x.ok ? '✓' : '✗'), el('span', '', A.SOURCES[k].label + (x.ok ? (k === 'argon' ? (x.fonte === 'web' ? ' · cerca sul web · ' : ' · legge i libri · ') + x.default : k !== 'claude' ? ' · ' + x.default + (k === 'glm' ? ' · sui server di Ollama' : '') : ' · abbonamento' + (x.plan ? ' ' + x.plan : '')) : ' · ' + (x.error || 'non disponibile'))));
     ul.append(li);
   }
   if (h.backup && h.backup.ok) { const li = el('li'); li.append(el('b', 'y', '✓'), el('span', '', 'Copia sul Mac · i PDF esportati (e salvati) si copiano anche sul Mac Studio')); ul.append(li); }
   // ricerca sul web (bridge della fase 8): Claude ✓, Qwen ✓ se sul Mac c'è la chiave Tavily
   if (!h.web_claude) { const li = el('li'); li.append(el('b', 'n', '✗'), el('span', '', 'Web · il bridge sul Mac Studio è vecchio: rilancia la riga di installazione')); ul.append(li); return; }
-  for (const k of ['claude', 'qwen', 'gemma']) {
-    if (k === 'gemma' && !(h.gemma && h.gemma.ok)) continue;
+  for (const k of ['claude', 'qwen', 'glm', 'gemma']) {
+    if ((k === 'gemma' || k === 'glm') && !(h[k] && h[k].ok)) continue;
+    if (k === 'gemma' && glm) continue;
     const x = h['web_' + k] || {}, li = el('li');
     li.append(el('b', x.ok ? 'y' : 'n', x.ok ? '✓' : '✗'), el('span', '', 'Web con ' + A.SOURCES[k].label + (x.ok ? (k !== 'claude' ? ' · chiave Tavily presente' : ' · ricerca e lettura di pagine') : ' · ' + (x.error || 'non disponibile'))));
     ul.append(li);
@@ -2538,6 +2551,9 @@ function paintAiSrc() {
   const sel = $('ai-src'), has = sel.querySelector('option[value="gemma"]');
   if (gemmaOk() && !has) { const o = el('option', '', A.SOURCES.gemma.long); o.value = 'gemma'; sel.insertBefore(o, sel.querySelector('option[value="claude"]')); }
   else if (!gemmaOk() && has && askSt.src !== 'gemma') has.remove();
+  const hasG = sel.querySelector('option[value="glm"]');
+  if (glmOk() && !hasG) { const o = el('option', '', A.SOURCES.glm.long); o.value = 'glm'; sel.insertBefore(o, sel.querySelector('option[value="claude"]')); }
+  else if (!glmOk() && hasG && askSt.src !== 'glm') hasG.remove();
   const hasA = sel.querySelector('option[value="argon"]');
   if (argonOk() && !hasA) { const o = el('option', '', argonLong()); o.value = 'argon'; sel.append(o); }
   else if (hasA) hasA.textContent = argonLong();

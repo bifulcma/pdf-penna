@@ -7,6 +7,7 @@ export const INSTALL_CMD = 'curl -fsSL https://raw.githubusercontent.com/bifulcm
 export const SOURCES = {
   qwen: { label: 'Qwen', long: 'Studio · Qwen (gratis)', budget: 24000 },
   gemma: { label: 'Gemma', long: 'Studio · Gemma (gratis, ottimo italiano)', budget: 24000 }, // solo se il bridge la annuncia
+  glm: { label: 'GLM', long: 'Studio · GLM 5.3 Flash (cloud di Ollama: veloce, per le ricerche)', budget: 60000 }, // v27: al posto di Gemma, solo se il bridge lo annuncia
   claude: { label: 'Claude', long: 'Studio · Claude (abbonamento)', budget: 60000 },
   argon: { label: 'Argon', long: 'Studio · Argon (legge tutti i libri)', budget: 60000 }, // solo se il bridge lo annuncia
 };

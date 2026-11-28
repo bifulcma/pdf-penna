@@ -52,7 +52,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = '8'  # 18/11: POST /bozza, il PDF del testo trascritto va nelle bozze di Gmail · 7 (15/11): immagini della pagina
+VERSION = '9'  # 27/11: sorgente GLM (modello cloud di Ollama, es. glm-5.3-flash:cloud) · 8 (18/11): POST /bozza · 7 (15/11): immagini della pagina
 HOST = '127.0.0.1'  # fisso: dall'esterno si passa solo da Tailscale Serve
 HOME = os.environ.get('STUDIO_BRIDGE_HOME') or os.path.join(os.path.expanduser('~'), '.studio-bridge')
 
@@ -66,6 +66,10 @@ DEFAULTS = {
     'qwen_num_ctx': 16384,     # contesto di Ollama (il suo predefinito è piccolo e taglierebbe i testi lunghi)
     'gemma_model': '',         # vuoto = il primo modello di Ollama che contiene "gemma" (niente embedding)
     'gemma_num_ctx': 65536,    # uguale a quello del modello in Ollama, così non lo ricarica con un contesto diverso
+    # 27/11: GLM = un modello «cloud» di Ollama (gira sui server di Ollama con l'account del Mac, non sul Mac): veloce, per le
+    # ricerche. L'app lo mostra al posto di Gemma solo se /health lo annuncia (ollama pull glm-5.3-flash:cloud).
+    'glm_model': '',           # vuoto = il primo modello di Ollama che contiene "glm"
+    'glm_num_ctx': 262144,     # quanto testo può mandare l'app (il modello ne regge di più); a Ollama non si passa
     'ollama_guard': '',        # facoltativo: comando lanciato come «COMANDO posto MODELLO» prima di Gemma (fa posto in memoria)
     'backup_dir': '~/PDF-Penna',  # copie di sicurezza dei PDF esportati dall'app; vuoto = spento
     'backup_max_mb': 300,      # PDF più grandi non si copiano
@@ -169,6 +173,7 @@ MSG_NO_QUERIES = 'Niente da cercare sul web: rispondo dalla pagina'
 MSG_OLLAMA_DOWN = 'Ollama non risponde sul Mac Studio: apri l’app Ollama (o scrivi «ollama serve» nel Terminale).'
 MSG_NO_NEMOTRON = 'In Ollama non c’è un modello Nemotron: sul Mac Studio scrivi nel Terminale «ollama run nemotron35».'
 MSG_NO_QWEN = 'In Ollama non c’è un modello Qwen: sul Mac Studio scrivi nel Terminale «ollama pull qwen3».'
+MSG_NO_GLM = 'In Ollama non c’è un modello GLM: sul Mac Studio scrivi nel Terminale «ollama pull glm-5.3-flash:cloud» (serve «ollama signin»).'
 MSG_NO_GEMMA = 'In Ollama non c’è un modello Gemma: sul Mac Studio scrivi nel Terminale «ollama pull gemma3».'
 MSG_NO_CLAUDE = 'Sul Mac Studio non trovo il comando «claude» (Claude Code): installalo e fai il login con il tuo abbonamento.'
 MSG_OLD_CLAUDE = 'Il comando «claude» sul Mac Studio è troppo vecchio: aggiornalo scrivendo nel Terminale «claude update».'
@@ -757,13 +762,32 @@ def gemma_status(names=None):
     return {'ok': bool(default), 'models': gem, 'default': default, 'error': '' if default else MSG_NO_GEMMA}
 
 
+def is_cloud(name):
+    n = name.lower()
+    return n.endswith(':cloud') or n.endswith('-cloud')
+
+
+def glm_status(names=None):
+    """{'ok', 'models', 'default', 'error'}: i modelli "glm" di Ollama (di solito cloud), per la sorgente GLM."""
+    names = ollama_names() if names is None else names
+    if names is None:
+        return {'ok': False, 'models': [], 'default': '', 'error': MSG_OLLAMA_DOWN}
+    glm = [n for n in names if 'glm' in n.lower() and 'ocr' not in n.lower()]
+    want = CFG['glm_model']
+    if want in glm:
+        glm = [want]
+    default = glm[0] if glm else ''
+    return {'ok': bool(default), 'models': glm, 'default': default, 'error': '' if default else MSG_NO_GLM}
+
+
 def qwen_status(names=None):
     """{'ok', 'models', 'default', 'error'}: modelli installati in Ollama (quelli con "qwen" per primi; i Gemma hanno la
     loro sorgente, con il loro contesto)."""
     names = ollama_names() if names is None else names
     if names is None:
         return {'ok': False, 'models': [], 'default': '', 'error': MSG_OLLAMA_DOWN}
-    names = [n for n in names if 'gemma' not in n.lower()]
+    # i GLM hanno la loro sorgente; un modello cloud non compare mai sotto «Qwen (gira sul Mac)»
+    names = [n for n in names if 'gemma' not in n.lower() and 'glm' not in n.lower() and not is_cloud(n)]
     names.sort(key=lambda n: 0 if 'qwen' in n.lower() else 1)
     want = CFG['qwen_model']
     default = want if want in names else next((n for n in names if 'qwen' in n.lower()), '')
@@ -924,6 +948,7 @@ class QwenJob:  # anche per Gemma: stesso Ollama, con il suo contesto e il suo n
     def __init__(self, model, system, messages, web=None, num_ctx=None, label='Qwen'):
         self.model, self.system, self.messages = model, system, messages
         self.num_ctx, self.label = num_ctx or CFG['qwen_num_ctx'], label
+        self.cloud = is_cloud(model)  # modello cloud: il contesto lo decide il server, non si passa num_ctx
         self.web = web  # None, oppure {'key', 'ctx', 'queries'}: prima si sceglie cosa cercare e si cerca con Tavily
         self.conn = None
         self.cancelled = False
@@ -931,7 +956,7 @@ class QwenJob:  # anche per Gemma: stesso Ollama, con il suo contesto e il suo n
     def plan(self, prompt):
         """Qwen propone le ricerche (JSON, senza streaming). None se non risponde bene in tempo."""
         body = {'model': self.model, 'stream': False, 'format': 'json', 'think': False,
-                'options': {'num_ctx': self.num_ctx, 'temperature': 0.2},  # stesso contesto: Ollama non ricarica il modello
+                'options': dict({} if self.cloud else {'num_ctx': self.num_ctx}, temperature=0.2),  # stesso contesto: Ollama non ricarica il modello
                 'messages': [{'role': 'system', 'content': PLAN_RULES}, {'role': 'user', 'content': prompt}]}
         if self.messages[-1].get('images'):
             body['messages'][1]['images'] = self.messages[-1]['images']
@@ -1027,7 +1052,7 @@ class QwenJob:  # anche per Gemma: stesso Ollama, con il suo contesto e il suo n
             queries, found = got
             messages = messages[:-1] + [dict(messages[-1], content=messages[-1]['content'] + web_block(queries, found))]
             system = (system + '\n\n' if system else '') + WEB_RULES_QWEN
-        body = {'model': self.model, 'stream': True, 'options': {'num_ctx': self.num_ctx},
+        body = {'model': self.model, 'stream': True, 'options': {} if self.cloud else {'num_ctx': self.num_ctx},
                 'messages': ([{'role': 'system', 'content': system}] if system else []) + messages}
         try:
             self.conn = ollama_conn(CFG['first_byte_timeout'])
@@ -1699,7 +1724,7 @@ def validate(body):
     if not isinstance(body, dict):
         raise BadRequest('Richiesta non valida.')
     provider = body.get('provider')
-    if provider not in ('nemotron', 'qwen', 'gemma', 'claude', 'argon'):
+    if provider not in ('nemotron', 'qwen', 'gemma', 'glm', 'claude', 'argon'):
         raise BadRequest('Sorgente sconosciuta: scegli Nemotron, Claude o Argon.')
     system = body.get('system') or ''
     if not isinstance(system, str) or len(system) > MAX_SYSTEM or '\x00' in system:
@@ -1741,7 +1766,7 @@ def validate(body):
         if model not in CFG['argon_models']:  # vuoto o un modello tolto (es. Gemini Argon salvato sull'iPad): il predefinito
             model = CFG['argon_default']
     elif model and not QWEN_MODEL_RE.match(model):
-        raise BadRequest('Modello %s non valido.' % ('Gemma' if provider == 'gemma' else 'Qwen'))
+        raise BadRequest('Modello %s non valido.' % ({'gemma': 'Gemma', 'glm': 'GLM'}.get(provider, 'Qwen')))
     web = body.get('web', False)
     if not isinstance(web, bool):
         raise BadRequest('Opzione «Cerca sul web» non valida.')
@@ -2028,6 +2053,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             'qwen': dict(qwen_status(names), num_ctx=CFG['qwen_num_ctx']),  # l'app sceglie quanto testo mandare
             'gemma': dict(gemma_status(names), num_ctx=CFG['gemma_num_ctx']),  # l'app mostra Gemma solo se ok
             'web_gemma': web_ollama,
+            'glm': dict(glm_status(names), num_ctx=CFG['glm_num_ctx'], cloud=True),  # l'app mostra GLM (al posto di Gemma) solo se ok
+            'web_glm': web_ollama,
             'backup': {'ok': bool(bdir), 'max_mb': CFG['backup_max_mb']},  # dove salva non si dice
             'trascrizione': {'ok': bool(transcript_bin())},
             'claude': {'ok': info['ok'], 'models': CFG['claude_models'], 'default': CFG['claude_default'], 'plan': info['plan'], 'error': info['error']},
@@ -2168,8 +2195,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         t0 = time.time()
         try:
-            if provider in ('nemotron', 'qwen', 'gemma'):
-                if provider == 'nemotron':
+            if provider in ('nemotron', 'qwen', 'gemma', 'glm'):
+                if provider == 'glm':
+                    st = glm_status()
+                    lbl = 'GLM'
+                elif provider == 'nemotron':
                     st = nemotron_status()
                     lbl = 'Nemotron'
                 elif provider == 'qwen':
