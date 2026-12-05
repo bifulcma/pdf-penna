@@ -7,7 +7,7 @@ import * as A from './ask.js';
 import * as R from './reader.js';
 import { buildTextPdf } from './textpdf.js';
 
-const APP_VERSION = 'v27';
+const APP_VERSION = 'v28';
 const $ = (id) => document.getElementById(id);
 const library = $('library'), notebook = $('notebook'), viewer = $('viewer'), pagesEl = $('pages');
 const TYPE_LABEL = { blank: 'Foglio bianco', lined: 'Righe', grid: 'Quadretti', pdf: 'PDF' };
@@ -3229,13 +3229,30 @@ function flush() {
   clearTimeout(saveTimer); saveTimer = null; firstPending = 0;
   const list = [...pending]; pending.clear();
   if (!list.length) return saving;
-  saving = saving.then(async () => { for (const r of list) await D.savePage(r); Sync.requestSync(); refreshSideThumbs(list); })
+  // 05/12: se Safari annulla la scrittura (app in secondo piano) le pagine non salvate tornano in coda,
+  // si riprova al ritorno in primo piano e l'errore compare solo se non va nemmeno a app aperta (3 tentativi)
+  saving = saving.then(async () => {
+    const left = [...list];
+    try { while (left.length) { await D.savePage(left[0]); left.shift(); } }
+    catch (e) { for (const r of left) pending.add(r); throw e; }
+    saveFails = 0; Sync.requestSync(); refreshSideThumbs(list);
+  })
     .then(() => { if (!pending.size && !saveTimer) { saveSt.dirty = false; saveSt.at = Date.now(); paintSave(); } })
-    .catch((e) => showError('Salvataggio non riuscito', e));
+    .catch((e) => {
+      if (e && e.name === 'AbortError' && (document.hidden || ++saveFails < 3)) {
+        if (!document.hidden) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1500); }
+        return;
+      }
+      saveFails = 0; showError('Salvataggio non riuscito', e); // le pagine restano in coda: si riprova alla prossima modifica o al ritorno in primo piano
+    });
   return saving;
 }
+let saveFails = 0;
 Sync.hooks.flush = flush;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); saveLastPage(); openGuard(false); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { flush(); saveLastPage(); openGuard(false); }
+  else if (pending.size) flush(); // ripresa dopo una scrittura annullata in secondo piano
+});
 window.addEventListener('pagehide', () => { flush(); saveLastPage(); openGuard(false); });
 
 // tasto Salva: scrive subito sul dispositivo e, se OneDrive è collegato, invia subito
