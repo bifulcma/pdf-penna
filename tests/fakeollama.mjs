@@ -2,7 +2,7 @@
 // Parole nella domanda: LENTO = non risponde mai, LUNGO = risposta lenta a molti pezzi, ERRORE = errore di Ollama.
 import http from 'node:http';
 export const QWEN_ANSWER = 'Questo passaggio dice che la **libertà** è un dono.\n\n- serve *virtù*\n- serve pazienza\n\nIn breve: `crescere` insieme.';
-// quando nel messaggio ci sono le fonti dal web (Qwen + Tavily): risposta che cita [1] e [2] e un URL
+// quando nel messaggio ci sono le fonti dal web (Muse + Tavily): risposta che cita [1] e [2] e un URL
 export const QWEN_WEB_ANSWER = 'Secondo le fonti, la Compagnia di Gesù fu approvata da Paolo III nel **1540** [1][2].\n\n- Fondatore: *Ignazio di Loyola* [2]\n\nFonti:\n1. https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9\n2. https://www.ilpost.it/2013/03/14/gesuiti/';
 // Passo 1 del web (fase 9): il bridge chiede le ricerche senza streaming ("stream": false, risposta JSON). Parole nel messaggio:
 // Sufyani = una ricerca mirata; SCARSO = ricerca che dà risultati fuori tema (poi, al secondo tentativo, una buona);

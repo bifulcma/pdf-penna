@@ -134,7 +134,7 @@ try {
   await P.send('Page.addScriptToEvaluateOnNewDocument', { source: VV + `addEventListener('DOMContentLoaded',()=>{ const c=navigator.clipboard; if(c&&c.writeText){ const o=c.writeText.bind(c); c.writeText=(t)=>{ window.__clip=t; return o(t); }; } });` });
   await device(P, 1024, 768);
   await P.goto(APP); await P.waitFor('window.__penna && document.getElementById("btn-new-nb")');
-  // Mac Studio già collegato (come dopo «Prova connessione»), avvisi già letti, «Cerca sul web» acceso, Qwen
+  // Mac Studio già collegato (come dopo «Prova connessione»), avvisi già letti, «Cerca sul web» acceso, Muse
   await P.eval(`localStorage.setItem('penna.ai', JSON.stringify({ url: ${JSON.stringify(BURL)}, token: ${JSON.stringify(TOKEN)}, privacy: 1, webPrivacy: 1, web: true, src: 'qwen', model: {} })); return 1`);
   await P.reload(); await P.waitFor('window.__penna && document.getElementById("btn-new-nb")');
   await P.eval(SEL_FN + '; return 1');
@@ -155,7 +155,7 @@ try {
   await drag('#ask-title', -60, { steps: 2, ms: 25 }); p = await panel();
   ok('si trascina anche dal titolo «Chiedi», e una spinta veloce verso l’alto porta su «quasi tutto»', p.snap === 'full', JSON.stringify([p, await st('fling')]));
   await tap(P, '.ask-src button[data-src="claude"]'); await sleep(150);
-  ok('i pulsanti nel titolo (Qwen/Claude, X) funzionano ancora: tocco su Claude → Claude, il pannello non si sposta', (await st('src')) === 'claude' && (await panel()).snap === 'full');
+  ok('i pulsanti nel titolo (Muse/Claude, X) funzionano ancora: tocco su Claude → Claude, il pannello non si sposta', (await st('src')) === 'claude' && (await panel()).snap === 'full');
   await tap(P, '.ask-src button[data-src="qwen"]'); await sleep(150);
   await P.eval(`__penna.ask.snap('compact'); return 1`); await settle(); p = await panel();
   await drag('#ask-grip', 40, { steps: 4, ms: 60 }); p = await panel();
@@ -173,7 +173,7 @@ try {
   ok('da tastiera: maniglia + freccia su → «quasi tutto»', (await panel()).snap === 'full');
   await P.eval(`__penna.ask.snap('half'); document.activeElement.blur(); return 1`); await settle();
 
-  // ======================= B. ricerca intelligente (Qwen finto + bridge vero) =======================
+  // ======================= B. ricerca intelligente (Muse finto + bridge vero) =======================
   const p0 = ol.st.plans.length, t0 = tv.st.requests.length;
   await tap(P, '#ask-acts button[data-act="explain"]');
   await P.waitFor(`!!document.querySelector('#ask-answer .ask-search')`, 4000, 'stato');
@@ -182,7 +182,7 @@ try {
   const sent = await st('sent');
   ok('all’app: «Scelgo cosa cercare…», poi «Sto cercando: «Sufyani escatologia sciita»…»', seen.includes('Scelgo cosa cercare…') && seen.includes('Sto cercando: «Sufyani escatologia sciita»…'), JSON.stringify(seen));
   ok('al Mac va il contesto (web_ctx): titolo, richiesta, frase, pagina 1, testo intorno; niente web_queries', sent.web === true && sent.web_ctx.title === 'Il ritorno del Mahdi' && sent.web_ctx.quote === SUF.slice(0, -1) && sent.web_ctx.page === 1 && /^Spiega il testo selezionato/.test(sent.web_ctx.question) && /occultamento/.test(sent.web_ctx.near) && !('web_queries' in sent), JSON.stringify(sent.web_ctx));
-  ok('CASO REALE nell’app: Qwen ha scelto la ricerca, a Tavily «Sufyani escatologia sciita» (non «tiranno», non la frase)', ol.st.plans.length === p0 + 1 && JSON.stringify(tv.st.requests.slice(t0).map((r) => r.body.query)) === JSON.stringify(['Sufyani escatologia sciita']), JSON.stringify(tv.st.requests.slice(t0).map((r) => r.body.query)));
+  ok('CASO REALE nell’app: Muse ha scelto la ricerca, a Tavily «Sufyani escatologia sciita» (non «tiranno», non la frase)', ol.st.plans.length === p0 + 1 && JSON.stringify(tv.st.requests.slice(t0).map((r) => r.body.query)) === JSON.stringify(['Sufyani escatologia sciita']), JSON.stringify(tv.st.requests.slice(t0).map((r) => r.body.query)));
   const row = () => P.eval(`const r=document.getElementById('ask-queries'); return { shown: !r.hidden, t: document.getElementById('ask-queries-t').textContent, poor: document.getElementById('ask-poor').hidden ? '' : document.getElementById('ask-poor').textContent, btn: !document.getElementById('ask-qedit-open').hidden, bh: document.getElementById('ask-qedit-open').getBoundingClientRect().height, label: document.getElementById('ask-qedit-open').innerText.trim() }`);
   let rw = await row();
   ok('sopra la risposta: «Ho cercato: Sufyani escatologia sciita» e il pulsante «Modifica ricerca» (44 px)', rw.shown && rw.t === 'Ho cercato: Sufyani escatologia sciita' && rw.btn && rw.bh >= 44 && rw.label === 'Modifica ricerca' && !rw.poor, JSON.stringify(rw));
@@ -213,7 +213,7 @@ try {
   ok('Copia → risposta + «Ho cercato: …» + «Fonti:»', /\n\nHo cercato: al-Sufyani Mahdi; Sufyani hadith\n\nFonti:\n1\. /.test(await q('window.__clip')), await q('window.__clip'));
   await tap(P, '#ask-save'); await sleep(300);
   const ann = await P.eval(`const l=__penna.nb.pages[0].rec.anns||[]; const a=l[l.length-1]; return a ? a.n : ''`);
-  ok('Salva come commento → anche «Ho cercato: …» (finisce nel Markdown per Claude Code)', ann.startsWith('✦ Spiega — Qwen · web\n\n') && ann.includes('\n\nHo cercato: al-Sufyani Mahdi; Sufyani hadith\n\nFonti:\n1. ') && (await q(`__penna.allMarkdown()`)).includes('Ho cercato: al-Sufyani Mahdi; Sufyani hadith'), ann.slice(-400));
+  ok('Salva come commento → anche «Ho cercato: …» (finisce nel Markdown per Claude Code)', ann.startsWith('✦ Spiega — Muse · web\n\n') && ann.includes('\n\nHo cercato: al-Sufyani Mahdi; Sufyani hadith\n\nFonti:\n1. ') && (await q(`__penna.allMarkdown()`)).includes('Ho cercato: al-Sufyani Mahdi; Sufyani hadith'), ann.slice(-400));
   // bridge della fase 8 ancora sul Mac (versione 2): l'app lo dice; appena risponde la versione 3, l'avviso sparisce
   await P.eval(`__penna.ask.cfg.health = { qwen: { ok: true }, claude: { ok: true }, web_claude: { ok: true, error: '' }, web_qwen: { ok: true }, version: '2' }; document.querySelector('.ask-src button[data-src=qwen]').click(); return 1`); await sleep(100);
   ok('Mac Studio col bridge vecchio (v2): «Ricerche poco mirate: aggiorna il Mac Studio (rilancia l’installazione)» in rosso', await q(`document.getElementById('ask-web-note').textContent==='Ricerche poco mirate: aggiorna il Mac Studio (rilancia l’installazione)' && document.getElementById('ask-web-note').classList.contains('warn')`), await q(`document.getElementById('ask-web-note').textContent`));
@@ -221,7 +221,7 @@ try {
   await setField('#ask-input', 'SEMPRE-SCARSO: chi è costui?');
   await tap(P, '#ask-send');
   const seen3 = await follow();
-  ok('…il Mac risponde «versione 4» → l’avviso sparisce da solo', await q(`__penna.ask.cfg.health.version==='4' && document.getElementById('ask-web-note').textContent==='Qwen sceglie le ricerche, legge le fonti migliori (Tavily) e le cita'`), await q(`document.getElementById('ask-web-note').textContent`));
+  ok('…il Mac risponde «versione 4» → l’avviso sparisce da solo', await q(`__penna.ask.cfg.health.version==='4' && document.getElementById('ask-web-note').textContent==='Muse sceglie le ricerche, legge le fonti migliori (Tavily) e le cita'`), await q(`document.getElementById('ask-web-note').textContent`));
   rw = await row();
   ok('fonti scarse o fuori tema: «Pochi risultati utili: provo un’altra ricerca…», poi in rosso «Non ho trovato fonti affidabili sul web»', seen3.includes('Pochi risultati utili: provo un’altra ricerca…') && rw.poor === 'Non ho trovato fonti affidabili sul web' && rw.t === 'Ho cercato: SCARSO tre; SCARSO quattro' && await q(`getComputedStyle(document.getElementById('ask-poor')).color`) !== await q(`getComputedStyle(document.getElementById('ask-queries-t')).color`), JSON.stringify([seen3, rw]));
   await shot(P, 'ipad-fonti-scarse');

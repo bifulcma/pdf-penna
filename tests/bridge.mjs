@@ -1,5 +1,5 @@
 // Test del bridge del Mac Studio (studio-bridge/bridge.py), sul Mac dove girano i test.
-// Qwen = finto Ollama (qui Ollama non c'è); Claude = finto `claude` (per controllare argomenti, stdin, ambiente, chiusure)
+// Muse = finto Ollama (qui Ollama non c'è); Claude = finto `claude` (per controllare argomenti, stdin, ambiente, chiusure)
 // e anche il `claude` VERO con l'abbonamento (una domanda banale). Poi: installazione e disinstallazione con un
 // LaunchAgent di prova (etichetta e porta diverse da quelle vere), anche nel modo "curl | bash".
 // Uso: node tests/bridge.mjs   (per la parte "curl | bash" serve il server statico su http://localhost:8088)
@@ -114,7 +114,7 @@ try {
   ok('/ask senza token → 401 (e niente parte)', (await req(A, 'POST', '/ask', { auth: false, body: { provider: 'qwen', messages: [{ role: 'user', content: 'ciao' }] } })).status === 401 && ol.st.requests.length === 0);
   const t0 = Date.now();
   const h = await req(A, 'GET', '/health', { origin: GH });
-  ok(`/health: Qwen ✓ (modello scelto da solo: ${h.json?.qwen?.default}), Claude ✓ (${h.json?.claude?.plan}) in ${Date.now() - t0} ms`,
+  ok(`/health: Muse ✓ (modello scelto da solo: ${h.json?.qwen?.default}), Claude ✓ (${h.json?.claude?.plan}) in ${Date.now() - t0} ms`,
     h.status === 200 && h.json.qwen.ok && h.json.qwen.default === 'qwen3:14b' && !h.json.qwen.models.some((m) => /embed/.test(m)) && h.json.claude.ok && h.json.claude.models.includes('opus'), h.text);
   ok('/health non rivela il token né percorsi del Mac', !h.text.includes(A.token) && !h.text.includes(os.homedir()));
 
@@ -128,20 +128,20 @@ try {
   ok('CORS: anche con il token giusto, da un’altra origine → 403', evil2.status === 403 && !evil2.headers['access-control-allow-origin']);
   ok('CORS: risposta all’app con Access-Control-Allow-Origin e Vary: Origin', h.headers['access-control-allow-origin'] === GH && /Origin/.test(h.headers.vary || ''));
 
-  // ---------- Qwen (finto Ollama) ----------
+  // ---------- Muse (finto Ollama) ----------
   const q1 = await ask(A, { provider: 'qwen', system: 'Sei un assistente. Rispondi in italiano.', messages: [{ role: 'user', content: 'Spiega: la libertà è il dono più grande' }] });
   const texts = q1.events.filter((e) => e.name === 'text');
-  ok('Qwen: risposta in streaming (SSE): meta → testo a pezzi → done', q1.status === 200 && /text\/event-stream/.test(q1.headers['content-type']) && q1.events[0].name === 'meta' && texts.length >= 5 && last(q1).name === 'done', JSON.stringify(q1.events.slice(0, 3)));
-  ok(`Qwen: i pezzi arrivano man mano (primo a ${texts[0]?.t} ms, ultimo a ${texts[texts.length - 1]?.t} ms)`, texts.length && texts[texts.length - 1].t - texts[0].t > 500);
-  ok('Qwen: il ragionamento <think>…</think> (anche spezzato a metà tag) non finisce nella risposta, ma si segnala', textOf(q1).trim() === QWEN_ANSWER && q1.events.some((e) => e.name === 'thinking'), JSON.stringify(textOf(q1)));
+  ok('Muse: risposta in streaming (SSE): meta → testo a pezzi → done', q1.status === 200 && /text\/event-stream/.test(q1.headers['content-type']) && q1.events[0].name === 'meta' && texts.length >= 5 && last(q1).name === 'done', JSON.stringify(q1.events.slice(0, 3)));
+  ok(`Muse: i pezzi arrivano man mano (primo a ${texts[0]?.t} ms, ultimo a ${texts[texts.length - 1]?.t} ms)`, texts.length && texts[texts.length - 1].t - texts[0].t > 500);
+  ok('Muse: il ragionamento <think>…</think> (anche spezzato a metà tag) non finisce nella risposta, ma si segnala', textOf(q1).trim() === QWEN_ANSWER && q1.events.some((e) => e.name === 'thinking'), JSON.stringify(textOf(q1)));
   const sent = ol.st.requests[ol.st.requests.length - 1];
-  ok('Qwen: a Ollama arrivano istruzioni + domanda, modello giusto, contesto ampio (num_ctx 16384), streaming', sent.model === 'qwen3:14b' && sent.messages[0].role === 'system' && sent.messages[1].content.includes('libertà') && sent.options.num_ctx === 16384 && sent.stream === true);
+  ok('Muse: a Ollama arrivano istruzioni + domanda, modello giusto, contesto ampio (num_ctx 16384), streaming', sent.model === 'qwen3:14b' && sent.messages[0].role === 'system' && sent.messages[1].content.includes('libertà') && sent.options.num_ctx === 16384 && sent.stream === true);
   const q2 = await ask(A, { provider: 'qwen', model: 'llama3.2:3b', messages: [{ role: 'user', content: 'ciao' }] });
-  ok('Qwen: si può scegliere un altro modello installato', q2.status === 200 && ol.st.requests[ol.st.requests.length - 1].model === 'llama3.2:3b');
+  ok('Muse: si può scegliere un altro modello installato', q2.status === 200 && ol.st.requests[ol.st.requests.length - 1].model === 'llama3.2:3b');
   const q3 = await req(A, 'POST', '/ask', { body: { provider: 'qwen', model: 'qwen9:999b', messages: [{ role: 'user', content: 'ciao' }] } });
-  ok('Qwen: modello che non c’è → 400 con messaggio chiaro', q3.status === 400 && /non c’è il modello/.test(q3.json?.error), q3.text);
+  ok('Muse: modello che non c’è → 400 con messaggio chiaro', q3.status === 400 && /non c’è il modello/.test(q3.json?.error), q3.text);
   const q4 = await ask(A, { provider: 'qwen', messages: [{ role: 'user', content: 'ERRORE per favore' }] });
-  ok('Qwen: errore di Ollama → evento "error" leggibile', last(q4).name === 'error' && /Qwen: out of memory/.test(last(q4).data.message));
+  ok('Muse: errore di Ollama → evento "error" leggibile', last(q4).name === 'error' && /Muse: out of memory/.test(last(q4).data.message));
 
   // ---------- richieste non valide ----------
   const bad = async (body, raw) => (await req(A, 'POST', '/ask', { body: raw ?? body }));
@@ -183,12 +183,12 @@ try {
   const call2 = fakeCalls(DUMP).pop();
   ok('Claude: conversazione con più messaggi → un solo testo con i turni; modello predefinito sonnet', /Utente:\nPrima domanda/.test(call2.stdin) && /Assistente:\nPrima risposta/.test(call2.stdin) && /Seconda domanda$/.test(call2.stdin) && call2.argv.includes('--model=sonnet'));
   const lim = await ask(B, { provider: 'claude', messages: [{ role: 'user', content: 'LIMITE' }] });
-  ok('Claude: abbonamento esaurito → messaggio chiaro (e suggerisce Qwen)', last(lim).name === 'error' && /finito i messaggi dell’abbonamento/.test(last(lim).data.message) && /Qwen/.test(last(lim).data.message));
+  ok('Claude: abbonamento esaurito → messaggio chiaro (e suggerisce Muse)', last(lim).name === 'error' && /finito i messaggi dell’abbonamento/.test(last(lim).data.message) && /Muse/.test(last(lim).data.message));
 
   // ---------- tempi massimi ----------
   let t = Date.now();
   const slowQ = await ask(B, { provider: 'qwen', messages: [{ role: 'user', content: 'LENTO' }] });
-  ok(`timeout Qwen: Ollama muto → errore «non ha risposto in tempo» dopo ${Date.now() - t} ms`, last(slowQ).name === 'error' && /non ha risposto in tempo/.test(last(slowQ).data.message) && Date.now() - t < 6000);
+  ok(`timeout Muse: Ollama muto → errore «non ha risposto in tempo» dopo ${Date.now() - t} ms`, last(slowQ).name === 'error' && /non ha risposto in tempo/.test(last(slowQ).data.message) && Date.now() - t < 6000);
   t = Date.now();
   const slowC = await ask(B, { provider: 'claude', messages: [{ role: 'user', content: 'LENTO' }] });
   const slowCall = fakeCalls(DUMP).pop();
@@ -199,7 +199,7 @@ try {
   const before = ol.st.closedEarly;
   await ask(B, { provider: 'qwen', messages: [{ role: 'user', content: 'LUNGO' }] }, { stopAfter: 2 });
   await sleep(1500);
-  ok('Ferma/chiudi durante Qwen → la richiesta a Ollama viene chiusa subito', ol.st.closedEarly === before + 1 && ol.st.open === 0);
+  ok('Ferma/chiudi durante Muse → la richiesta a Ollama viene chiusa subito', ol.st.closedEarly === before + 1 && ol.st.open === 0);
   await ask(B, { provider: 'claude', messages: [{ role: 'user', content: 'LUNGO' }] }, { stopAfter: 2 });
   const longCall = fakeCalls(DUMP).pop();
   await sleep(1500);
@@ -217,11 +217,11 @@ try {
 
   // ---------- servizi non disponibili ----------
   const hc = await req(C, 'GET', '/health');
-  ok('Ollama spento → /health dice Qwen ✗ «Ollama non risponde… apri l’app Ollama»', hc.status === 200 && !hc.json.qwen.ok && /Ollama non risponde/.test(hc.json.qwen.error), hc.text);
+  ok('Ollama spento → /health dice Muse ✗ «Ollama non risponde… apri l’app Ollama»', hc.status === 200 && !hc.json.qwen.ok && /Ollama non risponde/.test(hc.json.qwen.error), hc.text);
   ok('claude assente → /health dice Claude ✗ «non trovo il comando claude»', !hc.json.claude.ok && /non trovo il comando/.test(hc.json.claude.error), hc.text);
   const aq = await req(C, 'POST', '/ask', { body: { provider: 'qwen', messages: [{ role: 'user', content: 'ciao' }] } });
   const ac = await req(C, 'POST', '/ask', { body: { provider: 'claude', messages: [{ role: 'user', content: 'ciao' }] } });
-  ok('domanda a Qwen con Ollama spento → 503 con messaggio leggibile', aq.status === 503 && /Ollama/.test(aq.json?.error));
+  ok('domanda a Muse con Ollama spento → 503 con messaggio leggibile', aq.status === 503 && /Ollama/.test(aq.json?.error));
   ok('domanda a Claude senza claude → 503 con messaggio leggibile', ac.status === 503 && /claude/.test(ac.json?.error));
 
   // ---------- Claude VERO (abbonamento) ----------

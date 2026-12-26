@@ -172,18 +172,18 @@ EMPTY_DIR = os.path.join(HOME, 'vuota')  # cartella vuota: `claude` parte da qui
 MSG_NO_QUERIES = 'Niente da cercare sul web: rispondo dalla pagina'
 MSG_OLLAMA_DOWN = 'Ollama non risponde sul Mac Studio: apri l’app Ollama (o scrivi «ollama serve» nel Terminale).'
 MSG_NO_NEMOTRON = 'In Ollama non c’è un modello Nemotron: sul Mac Studio scrivi nel Terminale «ollama run nemotron35».'
-MSG_NO_QWEN = 'In Ollama non c’è un modello Qwen: sul Mac Studio scrivi nel Terminale «ollama pull qwen3».'
+MSG_NO_QWEN = 'In Ollama non c’è il modello Muse (muse-glimmer-256k) sul Mac Studio.'
 MSG_NO_GLM = 'In Ollama non c’è un modello GLM: sul Mac Studio scrivi nel Terminale «ollama pull glm-5.3-flash:cloud» (serve «ollama signin»).'
 MSG_NO_GEMMA = 'In Ollama non c’è un modello Gemma: sul Mac Studio scrivi nel Terminale «ollama pull gemma3».'
 MSG_NO_CLAUDE = 'Sul Mac Studio non trovo il comando «claude» (Claude Code): installalo e fai il login con il tuo abbonamento.'
 MSG_OLD_CLAUDE = 'Il comando «claude» sul Mac Studio è troppo vecchio: aggiornalo scrivendo nel Terminale «claude update».'
 MSG_LOGIN = 'Claude non è collegato all’abbonamento sul Mac Studio: apri il Terminale, scrivi «claude» e fai il login.'
 MSG_SLOW = 'Il Mac Studio non ha risposto in tempo. Riprova (o scegli una domanda più breve).'
-MSG_NO_TAVILY = 'Per Qwen col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.'
+MSG_NO_TAVILY = 'Per Muse col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.'
 MSG_TAVILY_KEY = 'La chiave Tavily sul Mac Studio non è valida (o è scaduta): rimettila rilanciando l’installazione con «--chiave-tavily». Intanto puoi usare Claude.'
 MSG_TAVILY_LIMIT = 'Hai finito le ricerche Tavily per questo mese: per cercare sul web usa Claude.'
 MSG_TAVILY_BUSY = 'Tavily dice che sono troppe ricerche di fila: riprova tra un minuto.'
-MSG_TAVILY_DOWN = 'Non riesco a raggiungere Tavily (la ricerca sul web per Qwen): il Mac Studio è in internet? Riprova, o usa Claude.'
+MSG_TAVILY_DOWN = 'Non riesco a raggiungere Tavily (la ricerca sul web per Muse): il Mac Studio è in internet? Riprova, o usa Claude.'
 MSG_OLD_CLAUDE_WEB = 'Il comando «claude» sul Mac Studio è troppo vecchio per cercare sul web: aggiornalo scrivendo nel Terminale «claude update».'
 MSG_TOOLS = 'Claude ha provato a usare uno strumento non previsto: l’ho fermato per sicurezza.'
 MSG_TOO_MANY = 'Claude stava facendo troppe ricerche (più di %d): l’ho fermato. Prova con una domanda più precisa.'
@@ -788,11 +788,11 @@ def qwen_status(names=None):
         return {'ok': False, 'models': [], 'default': '', 'error': MSG_OLLAMA_DOWN}
     # i GLM hanno la loro sorgente; un modello cloud non compare mai sotto «Qwen (gira sul Mac)»
     names = [n for n in names if 'gemma' not in n.lower() and 'glm' not in n.lower() and not is_cloud(n)]
-    names.sort(key=lambda n: 0 if 'qwen' in n.lower() else 1)
+    names.sort(key=lambda n: 0 if 'muse' in n.lower() else 1 if 'qwen' in n.lower() else 2)
     want = CFG['qwen_model']
-    default = want if want in names else next((n for n in names if 'qwen' in n.lower()), '')
+    default = want if want in names else next((n for k in ('muse', 'qwen') for n in names if k in n.lower()), '')
     if want and want not in names:
-        default = next((n for n in names if 'qwen' in n.lower()), '')
+        default = next((n for k in ('muse', 'qwen') for n in names if k in n.lower()), '')
     return {'ok': bool(default), 'models': names, 'default': default, 'error': '' if default else MSG_NO_QWEN}
 
 
@@ -945,7 +945,7 @@ class ThinkFilter:
 
 
 class QwenJob:  # anche per Gemma: stesso Ollama, con il suo contesto e il suo nome nei messaggi
-    def __init__(self, model, system, messages, web=None, num_ctx=None, label='Qwen'):
+    def __init__(self, model, system, messages, web=None, num_ctx=None, label='Muse'):
         self.model, self.system, self.messages = model, system, messages
         self.num_ctx, self.label = num_ctx or CFG['qwen_num_ctx'], label
         self.cloud = is_cloud(model)  # modello cloud: il contesto lo decide il server, non si passa num_ctx
@@ -1231,7 +1231,7 @@ def friendly_claude_error(text):
     if 'not logged in' in low or 'please run /login' in low or 'invalid api key' in low or 'oauth' in low and 'expired' in low:
         return MSG_LOGIN
     if 'limit' in low and ('usage' in low or 'reached' in low or 'rate' in low):
-        return 'Claude: per ora hai finito i messaggi dell’abbonamento (si sbloccano da soli più tardi). Intanto puoi usare Qwen. (' + t[:160] + ')'
+        return 'Claude: per ora hai finito i messaggi dell’abbonamento (si sbloccano da soli più tardi). Intanto puoi usare Muse. (' + t[:160] + ')'
     return 'Claude: ' + (t[:300] or 'errore sconosciuto')
 
 
@@ -1766,7 +1766,7 @@ def validate(body):
         if model not in CFG['argon_models']:  # vuoto o un modello tolto (es. Gemini Argon salvato sull'iPad): il predefinito
             model = CFG['argon_default']
     elif model and not QWEN_MODEL_RE.match(model):
-        raise BadRequest('Modello %s non valido.' % ({'gemma': 'Gemma', 'glm': 'GLM'}.get(provider, 'Qwen')))
+        raise BadRequest('Modello %s non valido.' % ({'gemma': 'Gemma', 'glm': 'GLM'}.get(provider, 'Muse')))
     web = body.get('web', False)
     if not isinstance(web, bool):
         raise BadRequest('Opzione «Cerca sul web» non valida.')
@@ -2204,7 +2204,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     lbl = 'Nemotron'
                 elif provider == 'qwen':
                     st = qwen_status()
-                    lbl = 'Qwen'
+                    lbl = 'Muse'  # 26/12: la sorgente «qwen» di Penna usa Muse (il nome interno resta)
                 else:
                     st = gemma_status()
                     lbl = 'Gemma'
@@ -2212,6 +2212,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.send_json(503, {'error': st['error']})
                     return
                 model = model or st['default']
+                if provider == 'qwen' and model not in st['models']:
+                    model = st['default']  # 26/12: l'app può aver salvato un Qwen 3.8, cancellato: risponde Muse
                 if model not in st['models'] and model != st['default']:
                     self.send_json(400, {'error': 'In Ollama non c’è il modello «%s».' % model[:60]})
                     return

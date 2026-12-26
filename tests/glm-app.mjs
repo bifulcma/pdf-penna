@@ -45,7 +45,7 @@ try {
   // 1. Mac con GLM: nel pannello GLM al posto di Gemma; chi usava Gemma passa a GLM
   await open(8741, 'gemma');
   ok('app v27 o successiva', +(await q(`__penna.version`)).slice(1) >= 27);
-  ok('pannello: Qwen, GLM, Claude (Gemma non si vede); GLM scelto al posto di Gemma', (await srcs()) === 'qwen glm* claude', await srcs());
+  ok('pannello: Muse, GLM, Claude (Gemma non si vede); GLM scelto al posto di Gemma', (await srcs()) === 'qwen glm* claude', await srcs());
   ok('il pulsante dice «GLM · cloud, veloce»', (await q(`document.querySelector('.ask-src [data-src="glm"]').textContent`)) === 'GLMcloud, veloce');
   // la prima volta: avviso che GLM lavora fuori dal Mac
   P.eval(`__penna.ask.st.scope='page'; __penna.ask.run({ question: 'Di cosa parla?' }); return 1`);
@@ -65,7 +65,7 @@ try {
   // 2. Mac senza GLM: tutto come prima, con Gemma
   await open(8742, 'gemma');
   await P.eval(`document.querySelector('.ask-src [data-src="gemma"]').click(); return 1`); await sleep(150);
-  ok('Mac senza GLM: Qwen, Gemma, Claude come prima (GLM non si vede)', (await srcs()) === 'qwen gemma* claude', await srcs());
+  ok('Mac senza GLM: Muse, Gemma, Claude come prima (GLM non si vede)', (await srcs()) === 'qwen gemma* claude', await srcs());
   await P.eval(`__penna.ask.st.scope='page'; __penna.ask.run({ question: 'Di cosa parla?' }); return 1`); await sleep(300); await P.waitFor(`!__penna.ask.st.busy`, 20000, 'risposta');
   ok('la domanda va a Gemma, senza avvisi', olB.st.requests.at(-1).model === 'gemma3:4b' && !(await q(`document.getElementById('dlg').open`)));
 } catch (e) {

@@ -1,8 +1,8 @@
 // Test della fase 9 sul bridge: ricerca web "intelligente".
-// Passo 1: il modello scelto (Qwen finto / Claude finto e VERO) propone 1-3 ricerche mirate dal contesto (richiesta, frase,
-// titolo, testo vicino) — mai le parole grezze della selezione. Passo 2: Tavily (finto) per Qwen; per Claude le ricerche
+// Passo 1: il modello scelto (Muse finto / Claude finto e VERO) propone 1-3 ricerche mirate dal contesto (richiesta, frase,
+// titolo, testo vicino) — mai le parole grezze della selezione. Passo 2: Tavily (finto) per Muse; per Claude le ricerche
 // consigliate in fondo alla domanda. Passo 3: doppioni, forum e social tolti, prima le fonti autorevoli, al massimo 6.
-// Passo 5 (Qwen): risultati scarsi o fuori tema → un secondo tentativo riformulato, poi «Non ho trovato fonti affidabili».
+// Passo 5 (Muse): risultati scarsi o fuori tema → un secondo tentativo riformulato, poi «Non ho trovato fonti affidabili».
 // "Modifica ricerca": web_queries usate così come sono, senza passo 1.
 // Uso: node tests/smart.mjs   (SKIP_REAL=1 salta Claude vero; REAL_TAVILY=1 con TAVILY_API_KEY prova anche Tavily vero, 1-2 ricerche)
 import fs from 'node:fs';
@@ -31,12 +31,12 @@ try {
   // ======================= /health =======================
   ok('/health: versione 4', (await req(W, 'GET', '/health')).json?.version === '4');
 
-  // ======================= Qwen: il caso reale (Sufyani) =======================
+  // ======================= Muse: il caso reale (Sufyani) =======================
   let p0 = ol.st.plans.length, t0 = tv.st.requests.length;
   const r1 = await ask(W, { provider: 'qwen', web: true, web_ctx: CTX, web_query: SUF, system: 'APP', messages: [{ role: 'user', content: MSG }] });
   const plan = ol.st.plans[p0];
   const pu = plan?.messages[1].content || '', ps = plan?.messages[0].content || '';
-  ok('passo 1: UNA richiesta a Qwen per scegliere le ricerche, senza streaming, JSON, senza ragionamento, stesso contesto (niente ricarica del modello)',
+  ok('passo 1: UNA richiesta a Muse per scegliere le ricerche, senza streaming, JSON, senza ragionamento, stesso contesto (niente ricarica del modello)',
     ol.st.plans.length === p0 + 1 && plan.stream === false && plan.format === 'json' && plan.think === false && plan.options.num_ctx === 16384 && plan.model === 'qwen3:14b', JSON.stringify(plan && { ...plan, messages: undefined }));
   ok('passo 1: il messaggio ha titolo, richiesta, frase selezionata (pagina 12) e testo vicino',
     pu.includes('Titolo del documento: «Il ritorno del Mahdi»') && pu.includes('Richiesta dell’utente: ' + EXPLAIN) && pu.includes('Testo selezionato (pagina 12):\n"""\n' + SUF + '\n"""') && pu.includes('Testo vicino, per contesto:\n"""\nCapitolo sull’occultamento.'), pu);
@@ -51,7 +51,7 @@ try {
     JSON.stringify(src1.map((s) => s.url)) === JSON.stringify(['https://en.wikipedia.org/wiki/Sufyani', 'https://www.iranicaonline.org/articles/sofyani', 'https://blog.example/sufyani']) && src1.map((s) => s.n).join() === '1,2,3', JSON.stringify(src1));
   ok('evento finale: 3 fonti, non scarse, nessun secondo tentativo', lastQ(r1).found === 3 && lastQ(r1).poor === false && lastQ(r1).retry === false, JSON.stringify(lastQ(r1)));
   const um = ol.st.requests[ol.st.requests.length - 1].messages[1].content;
-  ok('a Qwen: le fonti con estratto e le ricerche fatte; niente reddit/quora/forum', /Fonti dal web \(ricerche: «Sufyani escatologia sciita»\)/.test(um) && um.includes('[1] Al-Sufyani — Wikipedia\nURL: https://en.wikipedia.org/wiki/Sufyani\nEstratto:\n"""\nAl-Sufyani is an eschatological figure') && !/reddit|quora|forum\./.test(um), um.slice(-1400));
+  ok('a Muse: le fonti con estratto e le ricerche fatte; niente reddit/quora/forum', /Fonti dal web \(ricerche: «Sufyani escatologia sciita»\)/.test(um) && um.includes('[1] Al-Sufyani — Wikipedia\nURL: https://en.wikipedia.org/wiki/Sufyani\nEstratto:\n"""\nAl-Sufyani is an eschatological figure') && !/reddit|quora|forum\./.test(um), um.slice(-1400));
 
   // ---------- due ricerche (risposta del modello a elenco, non JSON): doppioni tolti anche tra una ricerca e l'altra ----------
   t0 = tv.st.requests.length;
@@ -70,7 +70,7 @@ try {
   const r4 = await ask(W, { provider: 'qwen', web: true, web_ctx: { ...CTX, quote: 'SEMPRE-SCARSO', near: '' }, messages: [{ role: 'user', content: 'SEMPRE-SCARSO' }] });
   const um4 = ol.st.requests[ol.st.requests.length - 1].messages[1].content;
   ok('ancora fuori tema: UN solo secondo tentativo (2 ricerche in tutto), nessuna fonte, poor, found 0', tv.st.requests.length === t0 + 2 && evs(r4, 'sources')[0]?.data.list.length === 0 && lastQ(r4).poor === true && lastQ(r4).found === 0 && last(r4).name === 'done', JSON.stringify([tq(tv, t0), lastQ(r4)]));
-  ok('…e Qwen deve dirlo chiaramente: «Non ho trovato fonti affidabili sul web per questa domanda.» senza inventare', /comincia la risposta con «Non ho trovato fonti affidabili sul web per questa domanda\.» e poi rispondi solo con il testo del documento, senza inventare fatti/.test(um4), um4.slice(-500));
+  ok('…e Muse deve dirlo chiaramente: «Non ho trovato fonti affidabili sul web per questa domanda.» senza inventare', /comincia la risposta con «Non ho trovato fonti affidabili sul web per questa domanda\.» e poi rispondi solo con il testo del documento, senza inventare fatti/.test(um4), um4.slice(-500));
 
   // ---------- "Modifica ricerca": web_queries così come sono ----------
   p0 = ol.st.plans.length; t0 = tv.st.requests.length;
@@ -83,10 +83,10 @@ try {
   // ---------- il modello non collabora ----------
   t0 = tv.st.requests.length;
   const r7 = await ask(W, { provider: 'qwen', web: true, web_ctx: { ...CTX, question: 'PIANO-ROTTO' }, messages: [{ role: 'user', content: MSG }] });
-  ok('Qwen risponde senza JSON → ricerche di riserva dai nomi propri del testo («Sufyani…»), mai «tiranno»', last(r7).name === 'done' && tq(tv, t0).length >= 1 && /^Sufyani/.test(tq(tv, t0)[0]) && !tq(tv, t0).some((q) => /tiranno|Allora/.test(q)) && /non ha proposto ricerche/.test(W.log()), JSON.stringify(tq(tv, t0)));
+  ok('Muse risponde senza JSON → ricerche di riserva dai nomi propri del testo («Sufyani…»), mai «tiranno»', last(r7).name === 'done' && tq(tv, t0).length >= 1 && /^Sufyani/.test(tq(tv, t0)[0]) && !tq(tv, t0).some((q) => /tiranno|Allora/.test(q)) && /non ha proposto ricerche/.test(W.log()), JSON.stringify(tq(tv, t0)));
   t0 = tv.st.requests.length; let t = Date.now();
   const r8 = await ask(L, { provider: 'qwen', web: true, web_ctx: { ...CTX, question: 'PIANO-LENTO' }, messages: [{ role: 'user', content: MSG }] });
-  ok(`Qwen non risponde al passo 1 → dopo plan_timeout (2 s) si va avanti con le ricerche di riserva (${((Date.now() - t) / 1000).toFixed(1)} s)`, last(r8).name === 'done' && /^Sufyani/.test(tq(tv, t0)[0] || '') && Date.now() - t < 6000, JSON.stringify([last(r8), tq(tv, t0)]));
+  ok(`Muse non risponde al passo 1 → dopo plan_timeout (2 s) si va avanti con le ricerche di riserva (${((Date.now() - t) / 1000).toFixed(1)} s)`, last(r8).name === 'done' && /^Sufyani/.test(tq(tv, t0)[0] || '') && Date.now() - t < 6000, JSON.stringify([last(r8), tq(tv, t0)]));
   p0 = ol.st.plans.length;
   const r9 = await ask(W, { provider: 'qwen', web: true, web_ctx: { ...CTX, question: 'NO-THINK' }, messages: [{ role: 'user', content: MSG }] });
   ok('Ollama vecchio che non conosce «think» (400) → riprova senza, funziona', ol.st.plans.length === p0 + 2 && !('think' in ol.st.plans[p0 + 1]) && qs(r9)[0].list[0] === 'Sufyani escatologia sciita' && last(r9).name === 'done');

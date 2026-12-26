@@ -1,5 +1,5 @@
 // Test della fase 7: "Chiedi" dentro PDF Penna, con il bridge VERO (studio-bridge/bridge.py) avviato su questo Mac.
-// Qwen = finto Ollama (risposta a pezzi lenti), Claude = `claude -p` VERO con l'abbonamento.
+// Muse = finto Ollama (risposta a pezzi lenti), Claude = `claude -p` VERO con l'abbonamento.
 // Flusso: senza collegamento → istruzioni; Impostazioni › Assistente (controlli dell'indirizzo, riga unica, token sbagliato,
 // Prova connessione); seleziona testo → Chiedi → avviso privacy → risposta in streaming → Salva come commento → nel Markdown;
 // Copia, Riprova, Ferma; Claude vero; Riassumi questa pagina; Domanda sul PDF (libro da 300 pagine: solo i passaggi utili);
@@ -133,8 +133,8 @@ try {
   await setField('#ai-token', TOKEN); await tap(P, '#btn-ai-test');
   await P.waitFor(`document.getElementById('ai-chip').dataset.state==='idle'`, 20000, 'prova connessione');
   const status = await q(`[...document.querySelectorAll('#ai-status li')].map(l=>l.textContent)`);
-  ok('Prova connessione → «Collegato: Qwen e Claude pronti», Qwen ✓ qwen3:14b, Claude ✓ abbonamento', await q(`document.getElementById('ai-state').textContent==='Collegato: Qwen e Claude pronti'`) && /✓Qwen · qwen3:14b/.test(status[0]) && /✓Claude · abbonamento max/.test(status[1]), JSON.stringify(status));
-  ok('scelta sorgente predefinita e modello (Qwen: modelli del Mac; Claude: Sonnet/Opus)', await q(`[...document.getElementById('ai-src').options].map(o=>o.textContent).join('|')==='Studio · Qwen (gratis)|Studio · Claude (abbonamento)' && [...document.getElementById('ai-model').options].some(o=>o.value==='qwen3:14b')`));
+  ok('Prova connessione → «Collegato: Muse e Claude pronti», Muse ✓ qwen3:14b, Claude ✓ abbonamento', await q(`document.getElementById('ai-state').textContent==='Collegato: Muse e Claude pronti'`) && /✓Muse · qwen3:14b/.test(status[0]) && /✓Claude · abbonamento max/.test(status[1]), JSON.stringify(status));
+  ok('scelta sorgente predefinita e modello (Muse: modelli del Mac; Claude: Sonnet/Opus)', await q(`[...document.getElementById('ai-src').options].map(o=>o.textContent).join('|')==='Studio · Muse (gratis)|Studio · Claude (abbonamento)' && [...document.getElementById('ai-model').options].some(o=>o.value==='qwen3:14b')`));
   const saved = JSON.parse(await q(`localStorage.getItem('penna.ai')`));
   ok('indirizzo e token salvati solo in questo dispositivo (localStorage), non nel database che va su OneDrive', saved.url === BURL && saved.token === TOKEN && !(await P.eval(`const st=['nodes','pages','meta']; for (const s of st) { const all=await __penna.D.all(s); if (JSON.stringify(all).includes(${JSON.stringify(TOKEN)})) return true; } return false`)));
   await P.eval(`document.getElementById('ai-src').value='claude'; document.getElementById('ai-src').dispatchEvent(new Event('change')); return 1`);
@@ -143,7 +143,7 @@ try {
   await shot(P, 'ipad-impostazioni-assistente');
   await P.eval(`document.getElementById('settings').close(); return 1`); await sleep(200);
 
-  // ======================= selezione → Chiedi → Spiega (Qwen) =======================
+  // ======================= selezione → Chiedi → Spiega (Muse) =======================
   await tap(P, '#tool-select');
   await P.waitFor(`__penna.nb.pages[0].tl && __penna.nb.pages[0].tl.end`, 10000, 'livello di testo');
   await select(0, 'La libertà è il dono più grande');
@@ -151,7 +151,7 @@ try {
   await shot(P, 'ipad-selezione-menu-chiedi');
   await tap(P, '#selmenu button[data-act="ask"]');
   await P.waitFor(`!document.getElementById('ask').hidden && !document.getElementById('ask-main').hidden`, 3000, 'pannello');
-  ok('Chiedi → pannello con la frase, su «Selezione · p. 1», azioni rapide, sorgente Qwen', await q(`document.getElementById('ask-quote').textContent==='«La libertà è il dono più grande»' && document.querySelector('.ask-scope .on').dataset.scope==='sel' && document.querySelector('.ask-scope .on').textContent==='Selezione · p. 1' && [...document.querySelectorAll('#ask-acts button')].map(b=>b.textContent).join('|')==='Spiega|Riassumi|Verifica|Obiezioni' && document.querySelector('.ask-src .on').dataset.src==='qwen'`));
+  ok('Chiedi → pannello con la frase, su «Selezione · p. 1», azioni rapide, sorgente Muse', await q(`document.getElementById('ask-quote').textContent==='«La libertà è il dono più grande»' && document.querySelector('.ask-scope .on').dataset.scope==='sel' && document.querySelector('.ask-scope .on').textContent==='Selezione · p. 1' && [...document.querySelectorAll('#ask-acts button')].map(b=>b.textContent).join('|')==='Spiega|Riassumi|Verifica|Obiezioni' && document.querySelector('.ask-src .on').dataset.src==='qwen'`));
   ok('aprire il pannello non manda niente', asks() === 0 && ol.st.requests.length === 0);
   ok('pannello: pulsanti >= 44px, menu della selezione chiuso', (await small(P)).length === 0 && await q(`document.getElementById('selmenu').hidden`), JSON.stringify(await small(P)));
   await tap(P, '#ask-acts button[data-act="explain"]');
@@ -160,20 +160,20 @@ try {
   await shot(P, 'ipad-avviso-privacy');
   await tapOpt('Ho capito, invia');
   const f1 = await follow();
-  ok(`risposta di Qwen in streaming: il testo è cresciuto ${f1.grew} volte (primo pezzo dopo ${f1.first} ms, fine dopo ${f1.ms} ms)`, f1.grew >= 4);
+  ok(`risposta di Muse in streaming: il testo è cresciuto ${f1.grew} volte (primo pezzo dopo ${f1.first} ms, fine dopo ${f1.ms} ms)`, f1.grew >= 4);
   const ans1 = await P.eval(`const a=document.getElementById('ask-answer'); return { strong: [...a.querySelectorAll('strong')].map(x=>x.textContent), li: a.querySelectorAll('li').length, code: a.querySelector('code')?.textContent, em: a.querySelector('em')?.textContent, html: a.innerHTML.length, caret: !!a.querySelector('.caret') }`);
   ok('markdown mostrato bene (grassetto, elenco, corsivo, codice), niente ragionamento <think>', ans1.strong[0] === 'libertà' && ans1.li === 2 && ans1.code === 'crescere' && ans1.em === 'virtù' && !ans1.caret && !(await q(`document.getElementById('ask-answer').textContent.includes('ci penso')`)), JSON.stringify(ans1));
-  ok('sopra la risposta: «Qwen · qwen3:14b · Selezione · pagina 1»', await q(`document.getElementById('ask-info').textContent==='Qwen · qwen3:14b · Selezione · pagina 1'`), await q(`document.getElementById('ask-info').textContent`));
+  ok('sopra la risposta: «Muse · qwen3:14b · Selezione · pagina 1»', await q(`document.getElementById('ask-info').textContent==='Muse · qwen3:14b · Selezione · pagina 1'`), await q(`document.getElementById('ask-info').textContent`));
   const r1 = lastReq();
-  ok('a Qwen arrivano: istruzioni (italiano, markdown), la frase, la pagina come contesto, «Spiega…»', r1.model === 'qwen3:14b' && /Rispondi sempre in italiano/.test(r1.messages[0].content) && /Testo selezionato \(pagina 1\):\n"""\nLa libertà è il dono più grande\n"""/.test(r1.messages[1].content) && /Per contesto, il testo della pagina 1/.test(r1.messages[1].content) && /Capitolo primo/.test(r1.messages[1].content) && /Spiega il testo selezionato/.test(r1.messages[1].content), JSON.stringify(r1.messages[1].content.slice(0, 300)));
+  ok('a Muse arrivano: istruzioni (italiano, markdown), la frase, la pagina come contesto, «Spiega…»', r1.model === 'qwen3:14b' && /Rispondi sempre in italiano/.test(r1.messages[0].content) && /Testo selezionato \(pagina 1\):\n"""\nLa libertà è il dono più grande\n"""/.test(r1.messages[1].content) && /Per contesto, il testo della pagina 1/.test(r1.messages[1].content) && /Capitolo primo/.test(r1.messages[1].content) && /Spiega il testo selezionato/.test(r1.messages[1].content), JSON.stringify(r1.messages[1].content.slice(0, 300)));
   await tap(P, '#ask-copy'); await sleep(250);
   ok('Copia → la risposta negli appunti', (await q('window.__clip')) === QWEN_ANSWER);
   const before = await q(`__penna.nb.pages[0].rec.anns ? __penna.nb.pages[0].rec.anns.length : 0`);
   await tap(P, '#ask-save'); await sleep(300);
   const ann = await P.eval(`const l=__penna.nb.pages[0].rec.anns||[]; const a=l[l.length-1]; return a ? { q: a.q, n: a.n, r: a.r.length } : null`);
-  ok('Salva come commento → commento sulla frase, con «✦ Spiega — Qwen» e la risposta', (await q(`__penna.nb.pages[0].rec.anns.length`)) === before + 1 && ann.q === 'La libertà è il dono più grande' && ann.n.startsWith('✦ Spiega — Qwen\n\n') && ann.n.includes('**libertà**') && ann.r >= 1, JSON.stringify(ann));
+  ok('Salva come commento → commento sulla frase, con «✦ Spiega — Muse» e la risposta', (await q(`__penna.nb.pages[0].rec.anns.length`)) === before + 1 && ann.q === 'La libertà è il dono più grande' && ann.n.startsWith('✦ Spiega — Muse\n\n') && ann.n.includes('**libertà**') && ann.r >= 1, JSON.stringify(ann));
   const md1 = await mdText();
-  ok('il commento compare nel Markdown per Claude Code', md1.includes('## Pagina 1') && md1.includes('> "La libertà è il dono più grande"') && md1.includes('**Commento:** ✦ Spiega — Qwen') && md1.includes('serve *virtù*'), md1.slice(0, 400));
+  ok('il commento compare nel Markdown per Claude Code', md1.includes('## Pagina 1') && md1.includes('> "La libertà è il dono più grande"') && md1.includes('**Commento:** ✦ Spiega — Muse') && md1.includes('serve *virtù*'), md1.slice(0, 400));
   ok('pulsante diventa «Salvato come commento ✓» (niente doppioni), icona del commento sulla pagina', await q(`document.getElementById('ask-save').disabled && /Salvato come commento ✓/.test(document.getElementById('ask-save').textContent) && __penna.nb.pages[0].pins.querySelectorAll('.ann-pin').length>=1`));
   await shot(P, 'ipad-chiedi-risposta-qwen');
 
@@ -219,7 +219,7 @@ try {
   await tap(P, '#ask-acts button[data-act="sum"]');
   await follow();
   const rp = lastReq().messages[1].content;
-  ok('Riassumi questa pagina → testo della pagina 1, «Riassumi questa pagina»', /Testo della pagina 1:/.test(rp) && /Capitolo primo/.test(rp) && /Riassumi questa pagina/.test(rp) && !/Seconda pagina/.test(rp) && await q(`document.getElementById('ask-save').hidden && document.getElementById('ask-info').textContent==='Qwen · qwen3:14b · Pagina 1'`), rp.slice(0, 200));
+  ok('Riassumi questa pagina → testo della pagina 1, «Riassumi questa pagina»', /Testo della pagina 1:/.test(rp) && /Capitolo primo/.test(rp) && /Riassumi questa pagina/.test(rp) && !/Seconda pagina/.test(rp) && await q(`document.getElementById('ask-save').hidden && document.getElementById('ask-info').textContent==='Muse · qwen3:14b · Pagina 1'`), rp.slice(0, 200));
   await tap(P, '.ask-scope button[data-scope="doc"]');
   ok('scheda «Tutto il PDF»: «Riassumi il PDF» + domanda sul PDF', await q(`[...document.querySelectorAll('#ask-acts button')].map(b=>b.textContent).join('|')==='Riassumi il PDF' && document.getElementById('ask-input').placeholder==='Domanda sul PDF…'`));
   await setField('#ask-input', 'Le virtù teologali?'); await tap(P, '#ask-send');
@@ -255,7 +255,7 @@ try {
   const rb = lastReq().messages[1].content, info = await q(`document.getElementById('ask-info').textContent`);
   const inc = [...rb.matchAll(/\[Pagina (\d+)\]/g)].map((m) => +m[1]);
   ok(`Domanda sul PDF (300 pagine): incluse solo ${inc.length} pagine (${inc.join(', ')}), con la 150 e le vicine, in ${((Date.now() - tq) / 1000).toFixed(1)} s`, inc.includes(150) && inc.includes(149) && inc.includes(151) && inc.length < 30 && rb.length < 26000 && /Clausola rescissoria/.test(rb), info);
-  ok('dichiarato nel pannello: «Ho incluso N pagine su 300 (…)»', /^Qwen · qwen3:14b · Ho incluso \d+ pagine su 300 \(.*149–151.*\)$/.test(info), info);
+  ok('dichiarato nel pannello: «Ho incluso N pagine su 300 (…)»', /^Muse · qwen3:14b · Ho incluso \d+ pagine su 300 \(.*149–151.*\)$/.test(info), info);
   ok('e detto anche al modello quali pagine e perché', /pagine .*150.* su 300; scelte perché contengono le parole della domanda/.test(rb));
   await shot(P, 'ipad-domanda-sul-pdf');
 

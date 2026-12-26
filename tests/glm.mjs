@@ -16,14 +16,14 @@ try {
   const h = (await req(b, 'GET', '/health', { origin: GH })).json;
   ok('health: versione 9, GLM annunciato con il suo modello cloud (non glm-ocr)', h.version === '9' && h.glm && h.glm.ok && h.glm.default === GLM && h.glm.models.join() === GLM && h.glm.cloud === true && h.glm.num_ctx === 262144, h.glm);
   ok('health: web_glm come gli altri modelli di Ollama (chiave Tavily)', h.web_glm && h.web_glm.ok === true, h.web_glm);
-  ok('i modelli cloud e i GLM non compaiono sotto Qwen («gira sul Mac»); Gemma resta com’era', h.qwen.models.join() === 'qwen3:14b' && h.gemma.ok && h.gemma.default === 'gemma3:4b', [h.qwen.models, h.gemma]);
+  ok('i modelli cloud e i GLM non compaiono sotto Muse («gira sul Mac»); Gemma resta com’era', h.qwen.models.join() === 'qwen3:14b' && h.gemma.ok && h.gemma.default === 'gemma3:4b', [h.qwen.models, h.gemma]);
 
   let r = await ask(b, { provider: 'glm', model: '', messages: [{ role: 'user', content: 'Che cosa dice questa pagina?' }], images: [JPEG] });
   let sent = ol.st.requests.at(-1);
   ok('domanda a GLM: risposta in streaming, con il nome del modello', r.status === 200 && text(r).includes('libertà') && r.events.find((e) => e.name === 'meta').data.model === GLM, r.raw.slice(0, 200));
   ok('a Ollama: modello cloud, la foto della pagina, e nessun num_ctx (il contesto lo decide il server)', sent.model === GLM && sent.messages.at(-1).images[0] === JPEG && !('num_ctx' in (sent.options || {})), sent.options);
   r = await ask(b, { provider: 'qwen', model: '', messages: [{ role: 'user', content: 'Ciao' }] });
-  ok('Qwen non cambia: modello locale, con il suo num_ctx', ol.st.requests.at(-1).model === 'qwen3:14b' && ol.st.requests.at(-1).options.num_ctx > 0);
+  ok('Muse non cambia: modello locale, con il suo num_ctx', ol.st.requests.at(-1).model === 'qwen3:14b' && ol.st.requests.at(-1).options.num_ctx > 0);
 
   const n0 = tv.st ? tv.st.requests.length : 0;
   r = await ask(b, { provider: 'glm', model: '', web: true, web_ctx: { title: 'Storia della Chiesa', question: 'Quando fu approvata la Compagnia di Gesù?', quote: '', near: '', page: 1 }, messages: [{ role: 'user', content: 'Quando fu approvata la Compagnia di Gesù?' }] });

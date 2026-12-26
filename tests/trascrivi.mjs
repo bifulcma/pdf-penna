@@ -87,7 +87,7 @@ try {
   ok('bozza: destinatari e oggetto «Quaderno di prova · trascrizione e analisi»', /^To: anna@example\.org, luca@example\.com$/m.test(raw) && /^Subject: Quaderno di prova =?[\s\S]{0,80}trascrizione e analisi|^Subject: .*=\?utf-8\?/m.test(raw), raw.slice(0, 300));
   ok('bozza: allegato un PDF vero di nome «Quaderno di prova.pdf»', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 1500 && /filename="Quaderno di prova\.pdf"/.test(raw), pdf.length);
   const ms = await q(`__penna.ask.st.mailSent`);
-  ok('all’interno: titolo, riga «Trascrizione e analisi · Pagina 1 · scrittura a mano · Qwen · data», risposta', ms && ms.subject === 'Quaderno di prova · trascrizione e analisi' && /^# Quaderno di prova\n\nTrascrizione e analisi · Pagina 1 · scrittura a mano · Qwen · \d\d\/\d\d\/\d{4}\n\n/.test(ms.text) && ms.text.includes(await q(`__penna.ask.st.answer`)), ms && ms.text.slice(0, 200));
+  ok('all’interno: titolo, riga «Trascrizione e analisi · Pagina 1 · scrittura a mano · Muse · data», risposta', ms && ms.subject === 'Quaderno di prova · trascrizione e analisi' && /^# Quaderno di prova\n\nTrascrizione e analisi · Pagina 1 · scrittura a mano · Muse · \d\d\/\d\d\/\d{4}\n\n/.test(ms.text) && ms.text.includes(await q(`__penna.ask.st.answer`)), ms && ms.text.slice(0, 200));
   b = await btn();
   ok('pulsante: «Bozza creata ✓»; destinatari ricordati per la prossima volta', b.text === 'Bozza creata ✓' && (await q(`__penna.ask.cfg.mailTo`)) === 'anna@example.org, luca@example.com', b);
   const copie = fs.existsSync(HOME + '/copie/trascrizioni') ? fs.readdirSync(HOME + '/copie/trascrizioni') : [];

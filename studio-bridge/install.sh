@@ -5,11 +5,11 @@
 #
 # Per aggiornare:          rilancia la stessa riga (token e chiave Tavily restano)
 # Per cambiare il token:   curl -fsSL …/install.sh | bash -s -- --nuovo-token
-# Chiave Tavily (Qwen col web): curl -fsSL …/install.sh | bash -s -- --chiave-tavily
+# Chiave Tavily (Muse col web): curl -fsSL …/install.sh | bash -s -- --chiave-tavily
 # Per togliere tutto:      bash ~/.studio-bridge/uninstall.sh
 #
 # Cosa fa: controlla Python 3, Ollama, Claude Code e Tailscale; copia il bridge in ~/.studio-bridge; crea il token;
-# chiede (facoltativa) la chiave Tavily per far cercare sul web anche Qwen; avvia il bridge in automatico (LaunchAgent,
+# chiede (facoltativa) la chiave Tavily per far cercare sul web anche Muse; avvia il bridge in automatico (LaunchAgent,
 # riparte da solo); lo rende raggiungibile dall'iPad con Tailscale Serve (https, solo dentro la tua rete Tailscale).
 # Alla fine stampa indirizzo e token da incollare nell'app.
 set -u
@@ -40,20 +40,20 @@ main() {
   [ -n "$PY" ] || die "Manca Python 3. Nel Terminale scrivi:  xcode-select --install  (strumenti gratuiti di Apple), poi rilancia questo comando."
   ok "Python 3: $PY ($("$PY" -c 'import platform; print(platform.python_version())' </dev/null))"
 
-  # ---------- 2. Ollama (per Qwen, gratis sul Mac) ----------
-  step "Ollama (per Qwen)"
+  # ---------- 2. Ollama (per Muse, gratis sul Mac) ----------
+  step "Ollama (per Muse)"
   local tags qm
   tags="$(curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags </dev/null 2>/dev/null || true)"
   if [ -n "$tags" ]; then
     qm="$(printf '%s' "$tags" | "$PY" -c 'import json, sys
 ms = [m.get("name", "") for m in json.load(sys.stdin).get("models", [])]
-print(next((m for m in ms if "qwen" in m.lower()), ""))' 2>/dev/null || true)"
-    if [ -n "$qm" ]; then ok "Ollama acceso, modello Qwen: $qm"
-    else warn "Ollama è acceso ma non ha un modello Qwen. Scaricane uno nel Terminale:  ollama pull qwen3"; fi
+print(next((m for m in ms if "muse" in m.lower() or "qwen" in m.lower()), ""))' 2>/dev/null || true)"
+    if [ -n "$qm" ]; then ok "Ollama acceso, modello Muse: $qm"
+    else warn "Ollama è acceso ma non ha un modello Muse. Scaricane uno nel Terminale:  ollama pull muse-glimmer-1.5:30b-nvfp4"; fi
   elif command -v ollama >/dev/null 2>&1 || [ -d /Applications/Ollama.app ]; then
-    warn "Ollama è installato ma spento: apri l'app Ollama (resta in alto nella barra dei menu). Qwen funzionerà appena è acceso."
+    warn "Ollama è installato ma spento: apri l'app Ollama (resta in alto nella barra dei menu). Muse funzionerà appena è acceso."
   else
-    warn "Ollama non c'è: Qwen non sarà disponibile. Si scarica gratis da https://ollama.com/download , poi nel Terminale:  ollama pull qwen3"
+    warn "Ollama non c'è: Muse non sarà disponibile. Si scarica gratis da https://ollama.com/download , poi nel Terminale:  ollama pull muse-glimmer-1.5:30b-nvfp4"
   fi
 
   # ---------- 3. Claude Code (per Claude, con il tuo abbonamento) ----------
@@ -135,14 +135,14 @@ print(d.get("BackendState", ""), (s.get("DNSName") or "").rstrip(".") or "-", "s
   TOKEN="$(cat "$DIR/token")"
   ok "token pronto"
 
-  # ---------- 6b. Chiave Tavily (facoltativa): serve solo a Qwen per cercare sul web. Resta sul Mac, mai stampata ----------
-  step "Ricerca sul web per Qwen (Tavily, facoltativa)"
+  # ---------- 6b. Chiave Tavily (facoltativa): serve solo a Muse per cercare sul web. Resta sul Mac, mai stampata ----------
+  step "Ricerca sul web per Muse (Tavily, facoltativa)"
   local tkey="" from_env=0
   if [ -n "${TAVILY_API_KEY:-}" ] && { [ "$ASK_TAVILY" = 1 ] || [ ! -s "$DIR/tavily.key" ]; }; then
     tkey="$TAVILY_API_KEY"; from_env=1
   elif [ "$ASK_TAVILY" = 1 ] || { [ ! -s "$DIR/tavily.key" ] && [ ! -f "$DIR/tavily.salta" ]; }; then
     if [ -z "${SB_NO_PROMPT:-}" ] && (: </dev/tty) 2>/dev/null; then
-      printf '  Qwen può cercare sul web con Tavily (gratis fino a 1000 ricerche al mese). Claude lo fa anche senza.\n'
+      printf '  Muse può cercare sul web con Tavily (gratis fino a 1000 ricerche al mese). Claude lo fa anche senza.\n'
       printf '  Per attivarlo:  1. apri https://app.tavily.com e accedi   2. copia la «API Key» (inizia con tvly-)\n'
       printf '  Incollala qui e premi Invio (oppure premi solo Invio per saltare): '
       IFS= read -rs tkey </dev/tty || tkey=""
@@ -162,9 +162,9 @@ print(d.get("BackendState", ""), (s.get("DNSName") or "").rstrip(".") or "-", "s
     fi
   elif [ -s "$DIR/tavily.key" ]; then
     chmod 600 "$DIR/tavily.key"
-    ok "chiave Tavily presente: anche Qwen può cercare sul web"
+    ok "chiave Tavily presente: anche Muse può cercare sul web"
   else
-    warn "Senza chiave Tavily, Qwen non cerca sul web (Claude sì). Per aggiungerla:  curl -fsSL $BASE_URL/install.sh | bash -s -- --chiave-tavily"
+    warn "Senza chiave Tavily, Muse non cerca sul web (Claude sì). Per aggiungerla:  curl -fsSL $BASE_URL/install.sh | bash -s -- --chiave-tavily"
   fi
 
   # ---------- 7. Porta locale (8787, o la prima libera se è già usata da altro) ----------
@@ -227,10 +227,10 @@ $(tail -n 15 "$DIR/bridge.log" 2>/dev/null)"
   printf '%s' "$health" | "$PY" -c 'import json, sys
 h = json.load(sys.stdin)
 q, c = h.get("qwen", {}), h.get("claude", {})
-print("    Qwen:   " + ("✓ " + q.get("default", "") if q.get("ok") else "✗ " + q.get("error", "")))
+print("    Muse:   " + ("✓ " + q.get("default", "") if q.get("ok") else "✗ " + q.get("error", "")))
 print("    Claude: " + ("✓ abbonamento " + c.get("plan", "") if c.get("ok") else "✗ " + c.get("error", "")))
 wc, wq = h.get("web_claude", {}), h.get("web_qwen", {})
-print("    Web:    Claude " + ("✓" if wc.get("ok") else "✗") + " · Qwen " + ("✓" if wq.get("ok") else "✗ " + wq.get("error", "")))
+print("    Web:    Claude " + ("✓" if wc.get("ok") else "✗") + " · Muse " + ("✓" if wq.get("ok") else "✗ " + wq.get("error", "")))
 print("    Bridge: versione " + str(h.get("version", "?")) + (" (ricerche web mirate)" if str(h.get("version", "")) >= "3" else ""))' 2>/dev/null || true
 
   # ---------- 9. Tailscale Serve: https://<nome-del-mac>.<tua-rete>.ts.net → bridge (solo dentro la rete Tailscale) ----------

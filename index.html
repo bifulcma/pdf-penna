@@ -292,7 +292,7 @@
     <div class="group-title">Assistente</div>
     <div id="ai-box" class="set-box">
       <div class="row-status"><span class="sync-chip" id="ai-chip" data-state="off"><i class="sync-dot"></i><span id="ai-state">Mac Studio non collegato</span></span></div>
-      <p class="set-help">Spiegazioni, riassunti e domande sul testo dei PDF, dal tuo Mac Studio: <b>Qwen</b> (gratis, gira sul Mac), <b>Gemma</b> (gratis, se è installata sul Mac) oppure al suo posto <b>GLM</b> (veloce, per le ricerche: lavora sui server di Ollama), <b>Claude</b> (con il tuo abbonamento) o <b>Argon</b> (risponde leggendo tutti i libri Argon). I PDF esportati si copiano anche sul Mac, se il bridge è aggiornato.</p>
+      <p class="set-help">Spiegazioni, riassunti e domande sul testo dei PDF, dal tuo Mac Studio: <b>Muse</b> (gratis, gira sul Mac), <b>Gemma</b> (gratis, se è installata sul Mac) oppure al suo posto <b>GLM</b> (veloce, per le ricerche: lavora sui server di Ollama), <b>Claude</b> (con il tuo abbonamento) o <b>Argon</b> (risponde leggendo tutti i libri Argon). I PDF esportati si copiano anche sul Mac, se il bridge è aggiornato.</p>
       <label class="fld"><span>Indirizzo del Mac Studio</span><input id="ai-url" type="url" inputmode="url" placeholder="https://nome.xxxx.ts.net" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label class="fld"><span>Token</span><input id="ai-token" type="password" placeholder="Incolla il token" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
       <p id="ai-err" class="fld-err" role="alert" hidden></p>
@@ -302,7 +302,7 @@
       </div>
       <ul id="ai-status" class="ai-status" hidden></ul>
       <div class="fld-row">
-        <label class="fld"><span>Chi risponde di solito</span><select id="ai-src"><option value="qwen">Studio · Qwen (gratis)</option><option value="claude">Studio · Claude (abbonamento)</option></select></label>
+        <label class="fld"><span>Chi risponde di solito</span><select id="ai-src"><option value="qwen">Studio · Muse (gratis)</option><option value="claude">Studio · Claude (abbonamento)</option></select></label>
         <label class="fld"><span>Modello</span><select id="ai-model"></select></label>
       </div>
       <details class="ai-how">
@@ -312,7 +312,7 @@
           <li>Alla fine compaiono <b>Indirizzo</b> e <b>Token</b>: incollali qui sopra.</li>
           <li>Sull’iPad tieni accesa l’app <b>Tailscale</b>, poi tocca <b>Prova connessione</b>.</li>
         </ol>
-        <p class="set-help"><b>Cerca sul web</b>: con Claude funziona subito. Per Qwen serve una chiave gratuita di <b>Tavily</b> sul Mac Studio: l’installazione te la chiede (per aggiungerla dopo, rilancia la riga con <code>| bash -s -- --chiave-tavily</code>).</p>
+        <p class="set-help"><b>Cerca sul web</b>: con Claude funziona subito. Per Muse serve una chiave gratuita di <b>Tavily</b> sul Mac Studio: l’installazione te la chiede (per aggiungerla dopo, rilancia la riga con <code>| bash -s -- --chiave-tavily</code>).</p>
       </details>
     </div>
   </div>
@@ -328,7 +328,7 @@
   <div class="ask-head">
     <h3 id="ask-title"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>Chiedi</span></h3>
     <div class="ask-src" role="radiogroup" aria-label="Chi risponde">
-      <button type="button" role="radio" data-src="qwen"><b>Qwen</b><small>gratis</small></button>
+      <button type="button" role="radio" data-src="qwen"><b>Muse</b><small>gratis</small></button>
       <button type="button" role="radio" data-src="gemma" hidden><b>Gemma</b><small>italiano</small></button>
       <button type="button" role="radio" data-src="glm" hidden><b>GLM</b><small>cloud, veloce</small></button>
       <button type="button" role="radio" data-src="claude"><b>Claude</b><small>abbonamento</small></button>

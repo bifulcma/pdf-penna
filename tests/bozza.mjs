@@ -6,7 +6,7 @@ import { startGmail } from './fakegmail.mjs';
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : 'FAIL ') + n + (!c && x !== '' ? '  — ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 500) : '')); };
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
-const TEXT = '# Quaderno di prova\n\nTrascrizione e analisi · Pagina 1 · Qwen · 18/11/2026\n\n## Trascrizione\n\nIl katéchon trattiene [?]\n';
+const TEXT = '# Quaderno di prova\n\nTrascrizione e analisi · Pagina 1 · Muse · 18/11/2026\n\n## Trascrizione\n\nIl katéchon trattiene [?]\n';
 const g = await startGmail(11961);
 const bk = TMP + '/copie';
 const cfg = (port) => ({ port, gmail_url: 'http://127.0.0.1:11961', backup_dir: bk });

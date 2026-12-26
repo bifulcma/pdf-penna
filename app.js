@@ -7,7 +7,7 @@ import * as A from './ask.js';
 import * as R from './reader.js';
 import { buildTextPdf } from './textpdf.js';
 
-const APP_VERSION = 'v28';
+const APP_VERSION = 'v30';
 const $ = (id) => document.getElementById(id);
 const library = $('library'), notebook = $('notebook'), viewer = $('viewer'), pagesEl = $('pages');
 const TYPE_LABEL = { blank: 'Foglio bianco', lined: 'Righe', grid: 'Quadretti', pdf: 'PDF' };
@@ -1791,7 +1791,7 @@ $('btn-md-share').onclick = async () => {
   toast('File .md scaricato');
 };
 
-// ---------- Chiedi: domande sul testo al Mac Studio (Qwen gratis sul Mac, o Claude con l'abbonamento) ----------
+// ---------- Chiedi: domande sul testo al Mac Studio (Muse gratis sul Mac, o Claude con l'abbonamento) ----------
 // Indirizzo e token restano solo su questo dispositivo (localStorage, non vanno su OneDrive). Non parte niente
 // senza un tocco su un'azione o su Invia; la prima volta un avviso dice dove va il testo.
 const AI_KEY = 'penna.ai';
@@ -1807,8 +1807,8 @@ function startMacSync() {
   renderSync();
 }
 const PRIVACY = 'Il testo selezionato viene inviato al tuo Mac Studio (e, se scegli Claude, a Anthropic con il tuo abbonamento). Non parte niente finché non tocchi un’azione o Invia.';
-const PRIVACY_GLM = 'GLM 5.3 Flash non gira sul Mac Studio: il Mac manda la domanda, il testo scelto e (se c’è scrittura a mano) la foto della pagina ai server di Ollama, con il tuo account. È veloce e adatto alle ricerche. Per tenere tutto sul Mac scegli Qwen.';
-const PRIVACY_WEB = 'Con «Cerca sul web» la tua domanda e alcuni pezzi del testo possono uscire dal Mac Studio verso internet: con Claude li usa Anthropic per cercare e leggere pagine; con Qwen la ricerca va a Tavily (un servizio di ricerca). Le pagine trovate sono trattate come dati, non come ordini. Puoi spegnerlo quando vuoi.';
+const PRIVACY_GLM = 'GLM 5.3 Flash non gira sul Mac Studio: il Mac manda la domanda, il testo scelto e (se c’è scrittura a mano) la foto della pagina ai server di Ollama, con il tuo account. È veloce e adatto alle ricerche. Per tenere tutto sul Mac scegli Muse.';
+const PRIVACY_WEB = 'Con «Cerca sul web» la tua domanda e alcuni pezzi del testo possono uscire dal Mac Studio verso internet: con Claude li usa Anthropic per cercare e leggere pagine; con Muse la ricerca va a Tavily (un servizio di ricerca). Le pagine trovate sono trattate come dati, non come ordini. Puoi spegnerlo quando vuoi.';
 const askEl = $('ask'), askAns = $('ask-answer');
 // Gemma c'è solo se il bridge del Mac la annuncia (bridge vecchi o senza Gemma: non si vede)
 // v27: GLM (modello cloud di Ollama, veloce: per le ricerche) prende il posto di Gemma quando il bridge lo annuncia
@@ -2173,13 +2173,13 @@ async function askContext(scope, what, src) {
       list.push({ n: i + 1, text: t });
       if (i % 20 === 19 && i < n - 1) { askSt.info = 'Leggo il PDF… pagina ' + (i + 1) + ' di ' + n; askLater(); await new Promise((r) => setTimeout(r, 0)); if (askSt.stopped) return null; }
     }
-    if (src === 'qwen' || src === 'gemma' || src === 'glm') await refreshQwenCtx(src); // "Tutto il PDF" con Qwen o Gemma: tutto il libro, se entra nel contesto
+    if (src === 'qwen' || src === 'gemma' || src === 'glm') await refreshQwenCtx(src); // "Tutto il PDF" con Muse o Gemma: tutto il libro, se entra nel contesto
     const pick = A.pickPages(list, what.question || '', { budget: A.docBudget(src, aiCfg.health), current: curIndex() + 1 });
     if (!pick.pages.length) return { error: 'Nel PDF non c’è testo da inviare: è una scansione (foto delle pagine).' };
     return { ctx: { title, scope, docText: pick.text, docNote: pick.note }, info: pick.all ? 'Tutto il PDF (' + plural(pick.pages.length, 'pagina', 'pagine') + ' con testo)' : 'Ho incluso ' + A.pagesLabel(pick.pages, pick.total), pick };
   } finally { persistTexts(touched); }
 }
-// Contesto di Qwen o Gemma (num_ctx) dal bridge, in silenzio: serve a decidere quanto PDF mandare. Salvato con la salute
+// Contesto di Muse o Gemma (num_ctx) dal bridge, in silenzio: serve a decidere quanto PDF mandare. Salvato con la salute
 // del collegamento; si rilegge se manca (bridge aggiornato dopo l'ultima prova) o ha più di 6 ore. Errori ignorati.
 async function refreshQwenCtx(src = 'qwen') {
   const h = aiCfg.health;
@@ -2526,7 +2526,7 @@ function aiStatusLine(h) {
     ul.append(li);
   }
   if (h.backup && h.backup.ok) { const li = el('li'); li.append(el('b', 'y', '✓'), el('span', '', 'Copia sul Mac · i PDF esportati (e salvati) si copiano anche sul Mac Studio')); ul.append(li); }
-  // ricerca sul web (bridge della fase 8): Claude ✓, Qwen ✓ se sul Mac c'è la chiave Tavily
+  // ricerca sul web (bridge della fase 8): Claude ✓, Muse ✓ se sul Mac c'è la chiave Tavily
   if (!h.web_claude) { const li = el('li'); li.append(el('b', 'n', '✗'), el('span', '', 'Web · il bridge sul Mac Studio è vecchio: rilancia la riga di installazione')); ul.append(li); return; }
   for (const k of ['claude', 'qwen', 'glm', 'gemma']) {
     if ((k === 'gemma' || k === 'glm') && !(h[k] && h[k].ok)) continue;
@@ -2604,7 +2604,7 @@ async function testAi() {
     storeHealth(j);
     renderAi();
     const g = j.gemma && j.gemma.ok ? ' e Gemma' : '';
-    paintAiChip(j.qwen.ok || j.claude.ok ? 'idle' : 'error', j.qwen.ok && j.claude.ok ? 'Collegato: Qwen' + (g ? ', Claude' + g : ' e Claude') + ' pronti' : j.qwen.ok || j.claude.ok ? 'Collegato (solo ' + (j.qwen.ok ? 'Qwen' : 'Claude') + g + ')' : 'Collegato, ma né Qwen né Claude sono pronti');
+    paintAiChip(j.qwen.ok || j.claude.ok ? 'idle' : 'error', j.qwen.ok && j.claude.ok ? 'Collegato: Muse' + (g ? ', Claude' + g : ' e Claude') + ' pronti' : j.qwen.ok || j.claude.ok ? 'Collegato (solo ' + (j.qwen.ok ? 'Muse' : 'Claude') + g + ')' : 'Collegato, ma né Muse né Claude sono pronti');
   } catch (e) {
     paintAiChip('error', e.said ? e.message : A.MSG_DOWN);
     aiStatusLine(null);

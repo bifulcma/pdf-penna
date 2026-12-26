@@ -1,17 +1,17 @@
-// "Chiedi": domande sul testo del PDF al Mac Studio (bridge: Qwen o Gemma gratis sul Mac, o Claude con l'abbonamento).
+// "Chiedi": domande sul testo del PDF al Mac Studio (bridge: Muse o Gemma gratis sul Mac, o Claude con l'abbonamento).
 // Qui solo funzioni pure (facili da provare): indirizzo e token, testi delle richieste, scelta delle pagine,
 // lettura dello streaming (SSE), markdown semplice, messaggi d'errore. L'interfaccia è in app.js.
 import { fold, foldMap } from './find.js';
 
 export const INSTALL_CMD = 'curl -fsSL https://raw.githubusercontent.com/bifulcma/pdf-penna/main/studio-bridge/install.sh | bash';
 export const SOURCES = {
-  qwen: { label: 'Qwen', long: 'Studio · Qwen (gratis)', budget: 24000 },
+  qwen: { label: 'Muse', long: 'Studio · Muse (gratis)', budget: 24000 },
   gemma: { label: 'Gemma', long: 'Studio · Gemma (gratis, ottimo italiano)', budget: 24000 }, // solo se il bridge la annuncia
   glm: { label: 'GLM', long: 'Studio · GLM 5.3 Flash (cloud di Ollama: veloce, per le ricerche)', budget: 60000 }, // v27: al posto di Gemma, solo se il bridge lo annuncia
   claude: { label: 'Claude', long: 'Studio · Claude (abbonamento)', budget: 60000 },
   argon: { label: 'Argon', long: 'Studio · Argon (legge tutti i libri)', budget: 60000 }, // solo se il bridge lo annuncia
 };
-// Quanto testo del PDF mandare. Se il bridge dice quanto contesto ha Qwen o Gemma (num_ctx, in token) e supera i 16k,
+// Quanto testo del PDF mandare. Se il bridge dice quanto contesto ha Muse o Gemma (num_ctx, in token) e supera i 16k,
 // si manda fino a ~3 caratteri per token, lasciando 16k token per istruzioni, domanda e risposta: un libro intero
 // entra in 256k. Con un bridge che non lo dice resta il budget fisso.
 export function docBudget(src, health) {
@@ -246,7 +246,7 @@ export function searchLabel(d) {
   return 'Sto cercando sul web';
 }
 // Le fonti da mostrare sotto la risposta, nell'ordine in cui la risposta le cita:
-// link markdown [titolo](url), URL scritti per intero e, per Qwen, i numeri [1] [2] delle fonti di Tavily.
+// link markdown [titolo](url), URL scritti per intero e, per Muse, i numeri [1] [2] delle fonti di Tavily.
 // found = fonti mandate dal bridge [{ n?, title, url }]. Se la risposta non ne cita nessuna: le pagine consultate.
 const CITE_RE = /\[([^\]\n]{1,300})\]\((https?:\/\/[^\s()<>]+(?:\([^\s()<>]*\)[^\s()<>]*)*)\)|\[(\d{1,2})\](?!\()|(https?:\/\/[^\s<>"«»]+)/g;
 export function collectSources(answer, found = [], numbered = false) {

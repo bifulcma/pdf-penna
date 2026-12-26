@@ -1,7 +1,7 @@
 // Test della fase 8: "Cerca sul web" nel pannello Chiedi, con il bridge VERO (studio-bridge/bridge.py) avviato su questo Mac.
-// Qwen = finto Ollama + finto Tavily (lento apposta, per vedere «Sto cercando»); Claude = `claude -p` VERO con il web.
+// Muse = finto Ollama + finto Tavily (lento apposta, per vedere «Sto cercando»); Claude = `claude -p` VERO con il web.
 // Flusso: Prova connessione mostra il web; interruttore spento all'inizio, avviso privacy una volta, scelta ricordata
-// (anche dopo aver ricaricato); Qwen col web → «Sto cercando: «…»» → risposta → Fonti cliccabili (scheda nuova) →
+// (anche dopo aver ricaricato); Muse col web → «Sto cercando: «…»» → risposta → Fonti cliccabili (scheda nuova) →
 // Salva come commento con gli URL → Markdown; Copia con le fonti; chiave Tavily mancante → messaggio chiaro, e senza web
 // funziona; Claude vero col web; iPhone 390×844, iPad 1024×768, tema scuro.
 // Uso: server statico su http://localhost:8088 nella cartella del progetto, poi: node tests/fase8.mjs
@@ -97,12 +97,12 @@ try {
   // ======================= Impostazioni › Assistente: Prova connessione mostra anche il web =======================
   await tap(P, '#btn-ask'); await P.waitFor(`!document.getElementById('ask').hidden`, 3000, 'pannello');
   await tap(P, '#ask-setup-open'); await P.waitFor(`document.getElementById('settings').open`, 3000, 'impostazioni');
-  ok('Impostazioni: spiega come avere il web anche con Qwen (chiave Tavily, --chiave-tavily)', await q(`/Tavily/.test(document.querySelector('.ai-how').textContent) && /--chiave-tavily/.test(document.querySelector('.ai-how').textContent)`));
+  ok('Impostazioni: spiega come avere il web anche con Muse (chiave Tavily, --chiave-tavily)', await q(`/Tavily/.test(document.querySelector('.ai-how').textContent) && /--chiave-tavily/.test(document.querySelector('.ai-how').textContent)`));
   await setField('#ai-url', BURL); await setField('#ai-token', TOKEN);
   await tap(P, '#btn-ai-test');
   await P.waitFor(`document.getElementById('ai-chip').dataset.state==='idle'`, 30000, 'prova connessione');
   const status = await q(`[...document.querySelectorAll('#ai-status li')].map(l=>l.textContent)`);
-  ok('Prova connessione: Qwen ✓, Claude ✓, «Copia sul Mac ✓» (bridge 4), «Web con Claude ✓», «Web con Qwen ✓ chiave Tavily presente»', status.length === 5 && /^✓Qwen/.test(status[0]) && /^✓Claude/.test(status[1]) && /^✓Copia sul Mac/.test(status[2]) && status[3] === '✓Web con Claude · ricerca e lettura di pagine' && status[4] === '✓Web con Qwen · chiave Tavily presente', JSON.stringify(status));
+  ok('Prova connessione: Muse ✓, Claude ✓, «Copia sul Mac ✓» (bridge 4), «Web con Claude ✓», «Web con Muse ✓ chiave Tavily presente»', status.length === 5 && /^✓Muse/.test(status[0]) && /^✓Claude/.test(status[1]) && /^✓Copia sul Mac/.test(status[2]) && status[3] === '✓Web con Claude · ricerca e lettura di pagine' && status[4] === '✓Web con Muse · chiave Tavily presente', JSON.stringify(status));
   ok('la chiave Tavily non arriva mai all’app', !(await q(`localStorage.getItem('penna.ai')`)).includes(KEY) && !(await q(`document.body.innerHTML`)).includes(KEY));
   await P.eval(`document.querySelector('#settings details.ai-how').open=true; return 1`); await sleep(150);
   await shot(P, 'ipad-impostazioni-web');
@@ -124,7 +124,7 @@ try {
   ok('«Lascia spento» → resta spento, niente salvato', await q(`document.getElementById('ask-web').getAttribute('aria-checked')==='false' && !JSON.parse(localStorage.getItem('penna.ai')).web`));
   await tap(P, '#ask-web'); await P.waitFor(`document.getElementById('dlg').open`, 3000, 'avviso web 2');
   await tapOpt('Accendi la ricerca sul web'); await sleep(250);
-  ok('«Accendi» → acceso, ricordato; la riga dice cosa fa con Qwen', await q(`document.getElementById('ask-web').getAttribute('aria-checked')==='true' && JSON.parse(localStorage.getItem('penna.ai')).web===true && document.getElementById('ask-web-note').textContent==='Qwen sceglie le ricerche, legge le fonti migliori (Tavily) e le cita'`));
+  ok('«Accendi» → acceso, ricordato; la riga dice cosa fa con Muse', await q(`document.getElementById('ask-web').getAttribute('aria-checked')==='true' && JSON.parse(localStorage.getItem('penna.ai')).web===true && document.getElementById('ask-web-note').textContent==='Muse sceglie le ricerche, legge le fonti migliori (Tavily) e le cita'`));
   await tap(P, '#ask-web'); await sleep(200);
   const offNoDlg = await q(`!document.getElementById('dlg').open && document.getElementById('ask-web').getAttribute('aria-checked')==='false'`);
   await tap(P, '#ask-web'); await sleep(200);
@@ -145,22 +145,22 @@ try {
   ok('ricaricata l’app: «Cerca sul web» è ancora acceso (preferenza ricordata)', await q(`document.getElementById('ask-web').getAttribute('aria-checked')==='true'`));
   await shot(P, 'ipad-chiedi-web-acceso');
 
-  // ======================= Qwen + web =======================
+  // ======================= Muse + web =======================
   await tap(P, '#ask-acts button[data-act="explain"]');
   await P.waitFor(`document.getElementById('dlg').open`, 3000, 'avviso privacy');
   await tapOpt('Ho capito, invia');
   await P.waitFor(`!!document.querySelector('#ask-answer .ask-search')`, 5000, 'sto cercando');
   await shot(P, 'ipad-web-sto-cercando');
   const f1 = await follow();
-  ok(`durante il lavoro: «Scelgo cosa cercare…», poi «Sto cercando: «Compagnia di Gesù approvazione 1540»…» (la ricerca scelta da Qwen)`, f1.searching.includes('Scelgo cosa cercare…') && f1.searching.includes('Sto cercando: «Compagnia di Gesù approvazione 1540»…'), JSON.stringify(f1.searching));
+  ok(`durante il lavoro: «Scelgo cosa cercare…», poi «Sto cercando: «Compagnia di Gesù approvazione 1540»…» (la ricerca scelta da Muse)`, f1.searching.includes('Scelgo cosa cercare…') && f1.searching.includes('Sto cercando: «Compagnia di Gesù approvazione 1540»…'), JSON.stringify(f1.searching));
   const tq = tv.st.requests[tv.st.requests.length - 1];
-  ok('a Tavily (sul Mac): la ricerca scelta da Qwen, non la frase grezza; a Qwen: le fonti numerate', tv.st.requests.length === 1 && tq.body.query === 'Compagnia di Gesù approvazione 1540' && /Fonti dal web/.test(lastReq().messages[1].content) && /\[1\] Compagnia di Gesù — Wikipedia/.test(lastReq().messages[1].content), JSON.stringify(tq.body));
+  ok('a Tavily (sul Mac): la ricerca scelta da Muse, non la frase grezza; a Muse: le fonti numerate', tv.st.requests.length === 1 && tq.body.query === 'Compagnia di Gesù approvazione 1540' && /Fonti dal web/.test(lastReq().messages[1].content) && /\[1\] Compagnia di Gesù — Wikipedia/.test(lastReq().messages[1].content), JSON.stringify(tq.body));
   const s1 = await sources();
   ok('sotto la risposta: «Fonti» = le 2 citate [1][2], in ordine, con titolo e sito', s1 && s1.head === 'Fonti' && s1.items.length === 2 && s1.items[0].t === 'Compagnia di Gesù — Wikipedia' && s1.items[0].h === 'it.wikipedia.org' && s1.items[1].t === 'Chi sono i Gesuiti' && s1.items[1].h === 'ilpost.it', JSON.stringify(s1));
   ok('le fonti sono link veri: https, nuova scheda (target _blank), rel noopener noreferrer, alti >= 44 px', s1.items.every((i) => /^https:\/\//.test(i.href) && i.target === '_blank' && i.rel === 'noopener noreferrer' && i.height >= 44), JSON.stringify(s1.items));
   const inl = await P.eval(`return [...document.querySelectorAll('#ask-answer > :not(.ask-sources) a')].map(a=>[a.getAttribute('href'), a.target, a.rel])`);
   ok('anche gli URL scritti nella risposta sono link sicuri (https, nuova scheda)', inl.length === 2 && inl.every(([h, t, r]) => /^https:\/\//.test(h) && t === '_blank' && r === 'noopener noreferrer'), JSON.stringify(inl));
-  ok('sopra la risposta: «Qwen · qwen3:14b · Selezione · pagina 1 · con il web»', (await q(`document.getElementById('ask-info').textContent`)) === 'Qwen · qwen3:14b · Selezione · pagina 1 · con il web', await q(`document.getElementById('ask-info').textContent`));
+  ok('sopra la risposta: «Muse · qwen3:14b · Selezione · pagina 1 · con il web»', (await q(`document.getElementById('ask-info').textContent`)) === 'Muse · qwen3:14b · Selezione · pagina 1 · con il web', await q(`document.getElementById('ask-info').textContent`));
   await P.eval(`document.getElementById('ask-answer').scrollTop=1e6; return 1`); await sleep(150);
   await shot(P, 'ipad-web-fonti-qwen');
   // tocco su una fonte → si apre in una scheda nuova
@@ -173,9 +173,9 @@ try {
   // Salva come commento + Markdown + Copia
   await tap(P, '#ask-save'); await sleep(300);
   const ann = await P.eval(`const l=__penna.nb.pages[0].rec.anns||[]; const a=l[l.length-1]; return a ? a.n : ''`);
-  ok('Salva come commento: «✦ Spiega — Qwen · web», la risposta e in fondo «Fonti:» con gli URL', ann.startsWith('✦ Spiega — Qwen · web\n\n') && ann.endsWith('\n\nFonti:\n1. Compagnia di Gesù — Wikipedia — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9\n2. Chi sono i Gesuiti — https://www.ilpost.it/2013/03/14/gesuiti/'), ann.slice(-300));
+  ok('Salva come commento: «✦ Spiega — Muse · web», la risposta e in fondo «Fonti:» con gli URL', ann.startsWith('✦ Spiega — Muse · web\n\n') && ann.endsWith('\n\nFonti:\n1. Compagnia di Gesù — Wikipedia — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9\n2. Chi sono i Gesuiti — https://www.ilpost.it/2013/03/14/gesuiti/'), ann.slice(-300));
   const md = await mdText();
-  ok('nel Markdown per Claude Code: commento con le fonti e gli URL', md.includes('> "La Compagnia di Gesù fu approvata nel 1540"') && md.includes('**Commento:** ✦ Spiega — Qwen · web') && md.includes('1. Compagnia di Gesù — Wikipedia — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9') && md.includes('https://www.ilpost.it/2013/03/14/gesuiti/'), md.slice(-600));
+  ok('nel Markdown per Claude Code: commento con le fonti e gli URL', md.includes('> "La Compagnia di Gesù fu approvata nel 1540"') && md.includes('**Commento:** ✦ Spiega — Muse · web') && md.includes('1. Compagnia di Gesù — Wikipedia — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9') && md.includes('https://www.ilpost.it/2013/03/14/gesuiti/'), md.slice(-600));
   await tap(P, '#ask-copy'); await sleep(250);
   ok('Copia → risposta + «Fonti:» con gli URL', /\n\nFonti:\n1\. Compagnia di Gesù — Wikipedia — https:\/\/it\.wikipedia\.org/.test(await q('window.__clip')) && (await q('window.__clip')).startsWith('Secondo le fonti'));
 
@@ -183,7 +183,7 @@ try {
   fs.renameSync(HOME + '/tavily.key', HOME + '/tavily.key.via');
   await tap(P, '#ask-retry');
   await P.waitFor(`!__penna.ask.st.busy && __penna.ask.st.error`, 15000, 'errore chiave');
-  ok('senza chiave Tavily: «Per Qwen col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.»', (await st('error')) === 'Per Qwen col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.' && await q(`!!document.querySelector('#ask-answer .ask-err')`), await st('error'));
+  ok('senza chiave Tavily: «Per Muse col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.»', (await st('error')) === 'Per Muse col web serve la chiave Tavily sullo Studio: usa Claude o vedi LEGGIMI.' && await q(`!!document.querySelector('#ask-answer .ask-err')`), await st('error'));
   await shot(P, 'ipad-web-manca-chiave');
   await tap(P, '#ask-web'); await sleep(150);
   await tap(P, '#ask-retry');
@@ -192,13 +192,13 @@ try {
   fs.renameSync(HOME + '/tavily.key.via', HOME + '/tavily.key');
   await tap(P, '#ask-web'); await sleep(150);
   await P.eval(`const h=__penna.ask.cfg.health; h.web_qwen={ok:false,key:'manca',error:'manca la chiave Tavily sul Mac Studio'}; document.querySelector('.ask-src button[data-src=qwen]').click(); return 1`); await sleep(100);
-  ok('se «Prova connessione» ha visto che manca la chiave, la riga lo dice già (in rosso)', await q(`document.getElementById('ask-web-note').textContent==='Qwen: manca la chiave Tavily sullo Studio, usa Claude' && document.getElementById('ask-web-note').classList.contains('warn')`));
+  ok('se «Prova connessione» ha visto che manca la chiave, la riga lo dice già (in rosso)', await q(`document.getElementById('ask-web-note').textContent==='Muse: manca la chiave Tavily sullo Studio, usa Claude' && document.getElementById('ask-web-note').classList.contains('warn')`));
   await P.eval(`__penna.ask.cfg.health.web_qwen={ok:true,key:'ok',error:''}; return 1`);
   // l'app ricorda ancora lo stato di un bridge della fase 7 (senza web): lo dice; appena il Mac risponde «col web» si corregge
   await P.eval(`const h=__penna.ask.cfg.health; delete h.web_claude; delete h.web_qwen; document.querySelector('.ask-src button[data-src=qwen]').click(); return 1`); await sleep(100);
   ok('stato ricordato di un bridge vecchio: «Aggiorna il Mac Studio (rilancia l’installazione), poi Prova connessione»', await q(`document.getElementById('ask-web-note').textContent==='Aggiorna il Mac Studio (rilancia l’installazione), poi Prova connessione' && document.getElementById('ask-web-note').classList.contains('warn')`));
   await tap(P, '#ask-retry'); await follow();
-  ok('…il Mac risponde «col web» → la riga torna normale da sola', await q(`document.getElementById('ask-web-note').textContent==='Qwen sceglie le ricerche, legge le fonti migliori (Tavily) e le cita' && !!__penna.ask.cfg.health.web_claude`) && !!(await sources()));
+  ok('…il Mac risponde «col web» → la riga torna normale da sola', await q(`document.getElementById('ask-web-note').textContent==='Muse sceglie le ricerche, legge le fonti migliori (Tavily) e le cita' && !!__penna.ask.cfg.health.web_claude`) && !!(await sources()));
 
   // ======================= Claude VERO col web =======================
   await tap(P, '.ask-src button[data-src="claude"]');

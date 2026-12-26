@@ -37,15 +37,15 @@ const fq = A.buildMessage({ title: 'Libro', scope: 'doc', docText: '[Pagina 1]\n
 ok('Domanda sul PDF: passaggi + domanda', /Passaggi \(pagine 1 su 9\):/.test(fq) && /Domanda: Chi è l’autore\?\nRispondi basandoti sul testo/.test(fq));
 ok('le virgolette triple nel testo non chiudono il blocco', !/"""x"""/.test(A.buildMessage({ title: 't', scope: 'sel', quote: 'a """x""" b', page: 1 }, { action: 'ver' }).split('\n').slice(2, 5).join('')));
 ok('tutte le azioni hanno testo per selezione, pagina e PDF', A.ACTIONS.length === 5 && A.ACTIONS.every((a) => a.sel && a.page && a.doc) && A.ACTIONS.map((a) => a.label).join('|') === 'Spiega|Riassumi|Verifica|Obiezioni|Trascrivi');
-ok('commento salvato: azione — sorgente, poi la risposta', A.commentText({ action: 'explain' }, 'claude', 'sonnet', ' Risposta. ') === '✦ Spiega — Claude Sonnet\n\nRisposta.' && A.commentText({ question: 'Perché?' }, 'qwen', 'qwen3:14b', 'X') === '✦ Domanda: Perché? — Qwen\n\nX');
+ok('commento salvato: azione — sorgente, poi la risposta', A.commentText({ action: 'explain' }, 'claude', 'sonnet', ' Risposta. ') === '✦ Spiega — Claude Sonnet\n\nRisposta.' && A.commentText({ question: 'Perché?' }, 'qwen', 'qwen3:14b', 'X') === '✦ Domanda: Perché? — Muse\n\nX');
 
 // ---------- scelta delle pagine ----------
 ok('parole chiave: niente parole vuote, accenti tolti, radici', JSON.stringify(A.keywords('Cosa dice il PDF sulla clausola rescissoria e sulla libertà?')) === JSON.stringify(['clauso', 'rescissor', 'liber']), A.keywords('Cosa dice il PDF sulla clausola rescissoria e sulla libertà?'));
 const book = Array.from({ length: 300 }, (_, i) => ({ n: i + 1, text: 'Pagina ' + (i + 1) + '. ' + 'Riga del testo di prova con parole comuni per riempire. '.repeat(18) + (i + 1 === 150 ? 'Clausola rescissoria: il contratto si scioglie se.' : '') + (i + 1 === 40 ? 'Le clausole del contratto sono tre.' : '') }));
 // ---------- budget del testo: contesto dichiarato dal bridge ----------
-ok('budget Qwen fisso senza num_ctx (bridge vecchio)', A.docBudget('qwen', { qwen: { ok: true } }) === 24000 && A.docBudget('qwen', null) === 24000);
-ok('budget Qwen con 256k: libro intero', A.docBudget('qwen', { qwen: { num_ctx: 262144 } }) === (262144 - 16000) * 3);
-ok('budget Qwen con 16k: resta fisso', A.docBudget('qwen', { qwen: { num_ctx: 16384 } }) === 24000);
+ok('budget Muse fisso senza num_ctx (bridge vecchio)', A.docBudget('qwen', { qwen: { ok: true } }) === 24000 && A.docBudget('qwen', null) === 24000);
+ok('budget Muse con 256k: libro intero', A.docBudget('qwen', { qwen: { num_ctx: 262144 } }) === (262144 - 16000) * 3);
+ok('budget Muse con 16k: resta fisso', A.docBudget('qwen', { qwen: { num_ctx: 16384 } }) === 24000);
 ok('budget Claude invariato', A.docBudget('claude', { qwen: { num_ctx: 262144 }, claude: {} }) === 60000);
 ok('num_ctx non numerico ignorato', A.docBudget('qwen', { qwen: { num_ctx: '262144' } }) === 24000);
 const pk = A.pickPages(book, 'Cosa dice la clausola rescissoria?', { budget: 24000, current: 1 });
@@ -77,14 +77,14 @@ ok('safeUrl: solo http/https', A.safeUrl('https://a.it/x') === 'https://a.it/x' 
 ok('URL tra «» o con punto finale', A.trimUrl('https://d.it».') === 'https://d.it' && A.trimUrl('https://x.it/a_(b)') === 'https://x.it/a_(b)' && A.trimUrl('https://x.it/a)') === 'https://x.it/a');
 const found = [{ n: 1, title: 'Wiki', url: 'https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9' }, { n: 2, title: 'Il Post', url: 'https://www.ilpost.it/2013/03/14/gesuiti/' }, { n: 3, title: 'Tranello', url: 'https://esempio.example/t' }, { n: 4, title: 'x', url: 'javascript:alert(1)' }];
 const cq = A.collectSources('Approvata nel **1540** [2][1].\n\nFonti:\n1. https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9\n2. https://ilpost.it/2013/03/14/gesuiti', found, true);
-ok('Fonti (Qwen): i numeri [2][1] → quelle fonti, in ordine di citazione, con il titolo; URL ripetuti una volta sola; la [3] non citata no', cq.cited && cq.list.map((s) => s.title).join('|') === 'Il Post|Wiki' && cq.list[0].host === 'ilpost.it', cq);
+ok('Fonti (Muse): i numeri [2][1] → quelle fonti, in ordine di citazione, con il titolo; URL ripetuti una volta sola; la [3] non citata no', cq.cited && cq.list.map((s) => s.title).join('|') === 'Il Post|Wiki' && cq.list[0].host === 'ilpost.it', cq);
 const cc = A.collectSources('Nel 1540 ([Il Post](https://www.ilpost.it/2013/03/14/gesuiti/)).\n\nFonti: https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9, https://nuovo.example/x.', [{ title: 'Compagnia di Gesù [Wikipedia]', url: 'https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9' }]);
 ok('Fonti (Claude): link e URL della risposta; titolo da quello del link o della ricerca, se no il sito', cc.cited && cc.list.map((s) => s.title).join('|') === 'Il Post|Compagnia di Gesù [Wikipedia]|nuovo.example' && cc.list[2].url === 'https://nuovo.example/x', cc);
 const cn = A.collectSources('Nessuna fonte citata.', found, false);
 ok('risposta senza citazioni → «Pagine consultate» (le trovate, senza javascript:)', !cn.cited && cn.list.length === 3 && !JSON.stringify(cn).includes('javascript'), cn);
 ok('nessuna fonte → lista vuota', A.collectSources('ciao', [], false).list.length === 0);
 const srcs = cq.list;
-ok('Salva come commento col web: «· web» nell’intestazione e in fondo «Fonti:» con gli URL', A.commentText({ action: 'explain' }, 'qwen', '', 'Risposta [1].', { web: true, sources: srcs }) === '✦ Spiega — Qwen · web\n\nRisposta [1].\n\nFonti:\n1. Il Post — https://www.ilpost.it/2013/03/14/gesuiti/\n2. Wiki — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9');
+ok('Salva come commento col web: «· web» nell’intestazione e in fondo «Fonti:» con gli URL', A.commentText({ action: 'explain' }, 'qwen', '', 'Risposta [1].', { web: true, sources: srcs }) === '✦ Spiega — Muse · web\n\nRisposta [1].\n\nFonti:\n1. Il Post — https://www.ilpost.it/2013/03/14/gesuiti/\n2. Wiki — https://it.wikipedia.org/wiki/Compagnia_di_Ges%C3%B9');
 ok('Copia: risposta + fonti; senza fonti solo la risposta', A.withSources(' R ', srcs.slice(0, 1)) === 'R\n\nFonti:\n1. Il Post — https://www.ilpost.it/2013/03/14/gesuiti/' && A.withSources(' R ', []) === 'R');
 ok('cosa cercare: domanda corta + la frase selezionata', A.webQuery({ scope: 'sel', quote: 'La Compagnia di Gesù\nfu approvata', title: 'Libro' }, { question: ' quando? ' }) === 'quando? — La Compagnia di Gesù fu approvata');
 ok('cosa cercare: domanda lunga da sola; azione → la frase; pagina/PDF → il titolo; al massimo 380 caratteri',
@@ -120,8 +120,8 @@ ok('queriesLabel: «Ho cercato: a; b» / «Ricerche: …» mentre cerca / «Rice
   A.queriesLabel(['a', 'b']) === 'Ho cercato: a; b' && A.queriesLabel(['a'], 'busy') === 'Ricerche: a' && A.queriesLabel(['a'], 'planned') === 'Ricerche previste: a');
 ok('withSources con le ricerche: risposta, «Ho cercato: …», poi «Fonti:»',
   A.withSources('Risposta.', [{ title: 'W', url: 'https://w.org/a' }], ['Sufyani escatologia sciita', 'al-Sufyani']) === 'Risposta.\n\nHo cercato: Sufyani escatologia sciita; al-Sufyani\n\nFonti:\n1. W — https://w.org/a');
-ok('commentText col web: «✦ Spiega — Qwen · web», ricerche e fonti in fondo',
-  A.commentText({ action: 'explain' }, 'qwen', '', 'R', { web: true, sources: [{ title: 'W', url: 'https://w.org/a' }], queries: ['Sufyani'] }) === '✦ Spiega — Qwen · web\n\nR\n\nHo cercato: Sufyani\n\nFonti:\n1. W — https://w.org/a');
+ok('commentText col web: «✦ Spiega — Muse · web», ricerche e fonti in fondo',
+  A.commentText({ action: 'explain' }, 'qwen', '', 'R', { web: true, sources: [{ title: 'W', url: 'https://w.org/a' }], queries: ['Sufyani'] }) === '✦ Spiega — Muse · web\n\nR\n\nHo cercato: Sufyani\n\nFonti:\n1. W — https://w.org/a');
 
 // ---------- brief 14: «Trascrivi» (scrittura a mano → testo + analisi) e bozza in Gmail ----------
 const pen = A.actionById('pen');
@@ -141,7 +141,7 @@ ok('mailDoc («Trascrivi»): oggetto, titolo, riga con che cos’è · pagina ·
   md1.subject === 'Il freno · trascrizione e analisi' && md1.title === 'Il freno' && md1.meta === 'Trascrizione e analisi · Pagina 3 · scrittura a mano · Claude Opus · 18/11/2026' && md1.md === '## Trascrizione\n\nciao'
   && md1.text === '# Il freno\n\nTrascrizione e analisi · Pagina 3 · scrittura a mano · Claude Opus · 18/11/2026\n\n## Trascrizione\n\nciao\n', md1);
 const md2 = A.mailDoc({ title: 'T', what: { question: ' Chi è\nil tiranno? ' }, src: 'qwen', model: '', info: '', answer: 'R', sources: [{ title: 'W', url: 'https://w.org/a' }], queries: ['Sufyani'], when: new Date(2026, 0, 5) });
-ok('mailDoc (domanda): la domanda in cima, ricerche e fonti in fondo', md2.subject === 'T · domanda' && md2.meta === 'Domanda · Qwen · 05/01/2026' && md2.md === '**Domanda:** Chi è il tiranno?\n\nR\n\nHo cercato: Sufyani\n\nFonti:\n1. W — https://w.org/a', md2);
+ok('mailDoc (domanda): la domanda in cima, ricerche e fonti in fondo', md2.subject === 'T · domanda' && md2.meta === 'Domanda · Muse · 05/01/2026' && md2.md === '**Domanda:** Chi è il tiranno?\n\nR\n\nHo cercato: Sufyani\n\nFonti:\n1. W — https://w.org/a', md2);
 // v26: tante pagine scritte → gruppi di sola trascrizione + un'analisi finale
 const part = A.buildMessage({ title: 'Q', scope: 'ink', page: 4, ink: true, part: true, pages: [{ n: 4, text: '' }, { n: 7, text: 'x' }] }, { action: 'pen' });
 ok('buildMessage (gruppo): solo la trascrizione, «### Pagina N», niente «## Analisi»', part.includes('foto delle pagine 4, 7') && part.endsWith(A.PEN_PART) && part.includes('### Pagina N') && !part.includes('## Analisi'), part);
