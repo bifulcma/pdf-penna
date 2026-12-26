@@ -52,7 +52,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = '9'  # 27/11: sorgente GLM (modello cloud di Ollama, es. glm-5.3-flash:cloud) · 8 (18/11): POST /bozza · 7 (15/11): immagini della pagina
+VERSION = '10'  # 26/12: Argon su Gemini 4 · 27/11: sorgente GLM (modello cloud di Ollama, es. glm-5.3-flash:cloud) · 8 (18/11): POST /bozza · 7 (15/11): immagini della pagina
 HOST = '127.0.0.1'  # fisso: dall'esterno si passa solo da Tailscale Serve
 HOME = os.environ.get('STUDIO_BRIDGE_HOME') or os.path.join(os.path.expanduser('~'), '.studio-bridge')
 
@@ -97,8 +97,8 @@ DEFAULTS = {
     # Argon (31/10): `agy` (Antigravity) in modalità plan + sandbox, dentro la cartella dei libri: legge, non scrive.
     'agy_bin': '',             # vuoto = cerca `agy` nel PATH e in ~/.local/bin
     'argon_dir': '~/.gemini/antigravity/scratch/argon',
-    'argon_models': ['gemini-3.8-flash-medium', 'gemini-3.8-flash-high', 'gemini-3.8-flash-low'],  # Flash: veloce ed economico
-    'argon_default': 'gemini-3.8-flash-medium',
+    'argon_models': ['gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low', 'gemini-4-carbon-medium'],  # 26/12: Google ha tolto Gemini 3.8; Hydrogen = veloce
+    'argon_default': 'gemini-4-hydrogen-medium',
     'argon_max_prompt': 400000,  # caratteri passati ad agy (va sulla riga di comando)
     # 01/11: Argon cerca sul WEB (search_web di Antigravity) invece che nei libri. «libri» = come prima.
     # In «web» lavora in una cartella vuota: agy non legge file fuori dalla sua cartella (provato), quindi niente del Mac va a Google.

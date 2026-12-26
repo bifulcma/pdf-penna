@@ -20,7 +20,7 @@ export function docBudget(src, health) {
 }
 export const CLAUDE_MODELS = { sonnet: 'Sonnet (veloce)', opus: 'Opus (più accurato)', haiku: 'Haiku (rapidissimo)', fable: 'Fable' };
 export const modelLabel = (src, m) => (src === 'claude' ? (CLAUDE_MODELS[m] || m || 'Sonnet').replace(/ \(.*\)$/, '')
-  : src === 'argon' ? (m || 'gemini-3.8-flash-medium').replace(/^gemini-([\d.]+)-flash-(\w+)$/, (_, v, l) => 'Flash ' + v + ' ' + l) : m || 'modello predefinito');
+  : src === 'argon' ? (m || 'gemini-4-hydrogen-medium').replace(/^gemini-([\d.]+)-(\w+)-(\w+)$/, (_, v, n, l) => 'Gemini ' + v + ' ' + n + ' ' + l) : m || 'modello predefinito');
 
 // ---------- indirizzo del bridge e token ----------
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
